@@ -1,0 +1,26 @@
+# Render blueprint: one web service that serves the site and runs multiplayer (WebSockets).
+services:
+  - type: web
+    name: moneyfront
+    runtime: node
+    plan: starter   # a persistent disk needs a paid plan; on free, remove the disk block and accounts reset on every deploy
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MATCH_MINUTES
+        value: "15"
+      - key: MAX_PLAYERS
+        value: "20"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOW_TEST_SOL
+        value: "1"
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: frontline-data
+      mountPath: /var/data
+      sizeGB: 1

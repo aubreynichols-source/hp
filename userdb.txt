@@ -1,0 +1,33 @@
+# Cowrie fake-login rules: username:x:password   (* = any password, !pw = reject)
+# These are the passwords at the top of every leaked-password list. Bots that guess
+# one of these get "in" to the FAKE shell; everything else fails (so you also get
+# great failed-attempt stats).
+root:x:123456
+root:x:password
+root:x:root
+root:x:admin
+root:x:12345678
+root:x:123456789
+root:x:1234
+root:x:12345
+root:x:qwerty
+root:x:111111
+root:x:toor
+root:x:root123
+admin:x:admin
+admin:x:123456
+admin:x:password
+ubuntu:x:ubuntu
+user:x:user
+test:x:test
+guest:x:guest
+pi:x:raspberry
+oracle:x:oracle
+postgres:x:postgres
+# Solana-flavoured accounts (bots hunting validators try these)
+sol:x:sol
+sol:x:solana
+solana:x:solana
+solana:x:123456
+validator:x:validator
+validator:x:solana

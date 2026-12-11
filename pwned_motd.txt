@@ -1,0 +1,14 @@
+
+[1;31m==================================================================
+   YOU'VE BEEN PWNED  ...well, actually, YOU just got pwned.
+==================================================================[0m
+ This server is a HONEYPOT. Nothing here is real: no validator,
+ no keypairs, no SOL. Every password you tried and every command
+ you type is being recorded for a YouTube video.
+
+ [1;32mYou're about to be famous (anonymously):
+   >>  __VIDEO_LINK__[0m
+
+ Want to keep bots like you out? Use SSH keys, turn off passwords.
+[1;31m==================================================================[0m
+

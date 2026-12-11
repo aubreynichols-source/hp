@@ -1,0 +1,2036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="claude:search" content="ZombieFront, a top-down tower defence game in the browser. The dead came ashore on the Atlantic and are walking west toward a utopia; you hold every town in the way, starting on the Virginia beachfront. They come in waves off the beach, you place turrets, mortars, MLRS and garrisons at the choke points, drop paratroops, call helicopters, tanks and gunboats, and every zombie that reaches the town takes a civilian. Pass or fail with a star rating for how many civilians you protected. Flat dark city-map style: tan buildings, dark streets, zombies as green dots.">
+<title>ZombieFront</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0f0c;--card:#10171370;--card2:#141d17;--bd:#223128;--fg:#edf1e6;--mut:#8a9c90;--lime:#b9f55c;--ink:#07110d;--gold:#ffd34d;--red:#ff8a7a;--you:#6fa8ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:14px/1.4 'DM Sans',system-ui,sans-serif;overscroll-behavior:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+canvas#cv{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
+canvas#cv.aim{cursor:crosshair}
+.num{font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:600}
+/* top bar: one quiet strip */
+#top{position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:18px;padding:0 14px;background:#0a0f0cd9;border-bottom:1px solid var(--bd);z-index:5;backdrop-filter:blur(6px)}
+.logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--fg);font:800 15px 'Barlow Condensed',sans-serif;letter-spacing:.08em}
+.logo .mk{width:22px;height:22px;background:var(--lime);color:var(--ink);display:grid;place-items:center;font:900 16px/1 'Barlow Condensed',sans-serif;transform:skewX(-8deg)}
+#mapName{font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--lime);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}#mapName small{color:var(--mut);font-weight:600;margin-left:6px}
+#phase{display:flex;align-items:center;gap:8px;font:700 15px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+#phase .dot{width:8px;height:8px;border-radius:50%;background:var(--lime)}
+#phase.dusk .dot,#phase.night .dot{background:var(--red)}#phase.dawn .dot{background:var(--gold)}
+#phase #clock{color:var(--mut);font-size:13px}
+.stats{display:flex;gap:16px;margin-left:auto}
+.stat{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.stat .lbl{font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.stat .num{font-size:13px}
+#civStat.hit .num{color:var(--red)}
+#cpbar{display:inline-block;width:64px;height:6px;background:#1c2a21;border-radius:3px;overflow:hidden;vertical-align:middle}#cpbar i{display:block;height:100%;background:var(--lime)}
+/* dock: every tool is one tap away */
+#dock{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:12px;display:flex;gap:2px;padding:4px;background:#0d140fe6;border:1px solid var(--bd);border-radius:12px;z-index:6;max-width:calc(100vw - 12px);flex-wrap:wrap;justify-content:center;backdrop-filter:blur(6px)}
+#dock button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px;padding:6px 7px 5px;border:1px solid transparent;border-radius:9px;color:var(--fg);font:700 11.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase}
+#dock button canvas,#dock button img{width:22px;height:22px;display:block}
+#dock button small{font:500 10.5px/1 'JetBrains Mono',monospace;color:var(--gold);letter-spacing:0}
+#dock button.on{border-color:var(--lime);background:#19281a}
+#dock button:disabled{opacity:.35;cursor:default}
+#dock button[hidden]{display:none}
+#dock .sep{width:1px;background:var(--bd);margin:4px 3px}
+#dock .cd{position:absolute;left:6px;right:6px;bottom:2px;height:2px;background:var(--red);width:0}
+#dock button.key::after{content:attr(data-key);position:absolute;top:3px;right:5px;font:600 9px 'JetBrains Mono',monospace;color:var(--mut)}
+#hint{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:84px;padding:5px 12px;border-radius:8px;background:#0a0f0ccc;color:var(--mut);font-size:12.5px;z-index:5;pointer-events:none;white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis}
+#hint:empty{display:none}
+#toasts{position:fixed;top:52px;left:0;right:0;margin:0 auto;width:fit-content;display:flex;flex-direction:column;gap:5px;z-index:7;pointer-events:none;align-items:center}
+#toasts div{padding:6px 12px;border-radius:8px;background:#0d140fe6;border:1px solid var(--bd);font-size:13px;animation:in .2s}
+#toasts .warn{border-color:#5a2a26;color:#ffb3a8}#toasts .good{border-color:#3a5a1a;color:var(--lime)}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+#pick{position:fixed;left:0;right:0;margin:0 auto;bottom:84px;z-index:7;padding:10px 12px;background:#0d140ff2;border:1px solid var(--bd);border-radius:12px;width:min(560px,calc(100vw - 16px))}
+#pick[hidden]{display:none}
+#pick h3{margin:0 0 8px;font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+#pick .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pick button{text-align:left;padding:8px 10px;border:1px solid var(--bd);border-radius:9px;background:var(--card2)}
+#pick button:hover{border-color:var(--lime)}#pick b{display:block;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--lime)}#pick span{font-size:12px;color:var(--mut)}
+/* screens */
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#070b09f0;z-index:10;overflow:auto}
+/* the main menu is a screen of its own, not a box over the game */
+.lbl2{font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:0 0 5px}
+.ov[hidden]{display:none}
+.panel{width:min(520px,100%);max-width:calc(100vw - 24px);min-width:0;background:#0e1511;border:1px solid var(--bd);border-radius:16px;padding:26px 28px;text-align:center;overflow-wrap:anywhere}
+.panel *{min-width:0}
+.panel.wide{width:min(760px,100%);text-align:left}
+.panel h1{margin:0;font:900 40px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.panel h2{margin:4px 0 0;font:500 14px 'DM Sans',sans-serif;color:var(--mut)}
+.panel h1.win{color:var(--lime)}.panel h1.lose{color:var(--red)}
+.big-mk{width:44px;height:44px;background:var(--lime);color:var(--ink);display:grid;place-items:center;font:900 30px/1 'Barlow Condensed',sans-serif;transform:skewX(-8deg);flex:none}
+.stars{letter-spacing:1px;color:#3a4a3f}.stars b{color:var(--gold);font-weight:400}
+.btn{display:inline-block;width:100%;padding:12px;border-radius:10px;background:var(--lime);color:var(--ink);font:800 18px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
+.btn.ghost{background:none;color:var(--fg);border:1px solid var(--bd);margin-top:8px}
+#endMedal{font-size:30px;letter-spacing:4px;margin:10px 0 2px}#endMedal b{color:var(--gold);font-weight:400}#endMedal i{color:#2d3a31;font-style:normal}
+#endCivs{color:var(--mut);margin:0 0 14px}#endCivs b{color:var(--fg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin:0 0 16px}
+.grid div{background:var(--card2);border:1px solid var(--bd);border-radius:9px;padding:8px 6px}
+.grid b{display:block;font:600 20px/1.1 'JetBrains Mono',monospace}.grid span{color:var(--mut);font-size:11px}
+@media(max-width:860px){#mapName{display:none}.stats{gap:10px}.stat .lbl{display:none}#top{gap:10px;padding:0 8px}}
+@media(max-width:560px){#dock button{min-width:46px;padding:5px 4px;font-size:11px}#dock button canvas,#dock button img{width:20px;height:20px}#top{gap:8px;padding:0 8px}.logo .txt{display:none}.stats{gap:8px}.stat .num{font-size:12px}#top .stat:last-child{display:none}#cpbar{width:40px}.panel{padding:18px 14px}.ov{padding:12px}}
+
+/* ---------- main menu: a screen of its own, in ZombieFront's own colours. Lime on near-black, skewed tiles, the globe ---------- */
+#start{display:block;padding:0;background:var(--bg);color:var(--fg);overflow:auto}#start[hidden]{display:none}
+#menu{position:relative;width:100%;height:100%;min-height:100vh;display:grid;grid-template-columns:minmax(300px,460px) 1fr;align-items:center;gap:24px;padding:clamp(20px,5vh,56px) clamp(16px,5vw,80px);background:radial-gradient(ellipse at 78% 50%,#13241a 0%,var(--bg) 58%)}
+#menu::before{content:'';position:absolute;inset:0;background-image:repeating-linear-gradient(-8deg,transparent 0 46px,#b9f55c08 46px 48px);pointer-events:none}
+#ver{position:absolute;top:12px;right:16px;font:600 10.5px 'JetBrains Mono',monospace;color:#4e6354;letter-spacing:.06em;text-transform:uppercase;z-index:2}
+#mLeft{position:relative;z-index:2;min-width:0}
+#brand{display:flex;align-items:center;gap:12px;margin:0 0 6px}
+#brand .big-mk{width:52px;height:52px;font-size:36px;box-shadow:6px 6px 0 #1f3a1a}
+.ttl{margin:0;font:900 italic clamp(34px,4.6vw,60px)/.95 'Barlow Condensed',sans-serif;letter-spacing:.01em;text-transform:uppercase;color:var(--fg);white-space:nowrap}
+.ttl em{font-style:inherit;color:var(--lime)}
+#startSub{margin:8px 0 26px 2px;font:500 13px/1.45 'DM Sans',sans-serif;color:var(--mut);max-width:420px}
+.mp{max-width:460px}.mp[hidden]{display:none}
+.mb{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px 18px 13px 22px;margin:0 0 8px;border:1px solid var(--bd);color:var(--fg);font:800 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;text-align:left;background:#10171380;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transition:transform .08s,background .08s,border-color .08s;backdrop-filter:blur(4px)}
+.mb::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--bd)}
+.mb:hover{transform:translateX(4px);border-color:var(--lime);background:#16231a}.mb:hover::before{background:var(--lime)}.mb:active{transform:translate(4px,1px)}
+.mb.green{background:var(--lime);color:var(--ink);border-color:var(--lime)}.mb.green::before{background:#7fb53a}.mb.green:hover{background:#c9ff6e}.mb.green small{color:#2f4a12}
+.mb.blue{border-color:#3d5a45;color:var(--lime)}.mb.blue::before{background:#3d5a45}
+.mb.red{border-color:#5a2a26;color:var(--red)}.mb.red::before{background:#5a2a26}.mb.red:hover{border-color:var(--red);background:#2a1512}.mb.red:hover::before{background:var(--red)}
+.mb:disabled{opacity:.45;cursor:default;transform:none}
+.mb small{font:600 11px 'JetBrains Mono',monospace;color:var(--mut);letter-spacing:0;text-transform:none}
+.ph{display:flex;align-items:center;gap:12px;margin:0 0 14px;font:800 16px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--fg)}
+.ph .back{padding:7px 12px 7px 14px;border:1px solid var(--bd);color:var(--mut);font:800 12px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}.ph .back:hover{color:var(--lime);border-color:var(--lime)}
+.ph .sub{margin-left:auto;font:600 10.5px 'JetBrains Mono',monospace;color:var(--mut);letter-spacing:.04em;font-weight:600}
+#stops{display:grid;gap:5px;max-height:min(58vh,520px);overflow:auto;padding-right:2px}
+#stops button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1px 12px;text-align:left;padding:9px 12px 9px 10px;background:var(--card2);border:1px solid var(--bd);color:var(--fg)}
+#stops button::before{content:attr(data-n);grid-row:1/3;width:26px;height:26px;display:grid;place-items:center;background:#1c2a21;color:var(--mut);font:900 14px/1 'Barlow Condensed',sans-serif;transform:skewX(-8deg)}
+#stops button:hover{border-color:#3d5a45}#stops button.on{border-color:var(--lime)}#stops button.on::before{background:var(--lime);color:var(--ink)}#stops button:disabled{opacity:.42;cursor:default}
+#stops b{font:800 15px 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase;display:block}
+#stops i{grid-column:2;font:600 10.5px 'JetBrains Mono',monospace;color:var(--mut);font-style:normal;letter-spacing:.02em}
+#stops .dots{grid-row:1/3;grid-column:3;display:flex;gap:5px;align-items:center}
+#stops .dots .stars{width:10px;height:10px;background:#1c2a21;border:1.5px solid #34463a;font-size:0;letter-spacing:0;display:block;transform:skewX(-8deg)}
+#stops .dots .stars.s1{background:#5f9a2a;border-color:#5f9a2a}#stops .dots .stars.s2{background:var(--lime);border-color:var(--lime)}#stops .dots .stars.s3{background:var(--gold);border-color:var(--gold);box-shadow:0 0 8px #ffd34d66}
+#stops .dots .stars b,#stops .dots .stars i{display:none}
+.stars{letter-spacing:1px;color:#3a4a3f}.stars b{color:var(--gold);font-weight:400}
+#detail h3{margin:0;font:900 clamp(26px,3vw,36px)/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--fg)}
+#dKind{color:var(--lime);font:600 11px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;margin:6px 0 10px}
+#dBlurb{margin:0 0 10px;color:#c8d2c7;font-size:13.5px}
+#dLines{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin-bottom:12px}#dLines b{color:var(--lime)}
+#levels{display:grid;gap:5px;margin-bottom:8px}
+#levels button{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--card2);border:1px solid var(--bd);text-align:left;font-size:12.5px;color:var(--fg)}
+#levels button.on{border-color:var(--lime)}#levels button:disabled{opacity:.4;cursor:default}#levels .r{margin-left:auto;color:var(--mut);font-size:11px}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:12px}
+#modes button{padding:8px 2px;background:var(--card2);border:1px solid var(--bd);color:var(--mut);font:800 12px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}#modes button.on{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+#modes button[data-mode=hard].on{background:var(--gold);border-color:var(--gold)}#modes button[data-mode=nightmare].on{background:var(--red);border-color:var(--red)}
+#go{margin-top:6px;font-size:19px;padding:15px 18px 15px 22px}#go small{font-size:14px}
+#how{margin:0 0 12px;font-size:13px;color:#c8d2c7;line-height:1.5}#how b{color:var(--lime)}
+#keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px;color:var(--mut)}#keys b{font:600 11px 'JetBrains Mono',monospace;color:var(--fg);background:var(--card2);border:1px solid var(--bd);padding:1px 6px;border-radius:4px;text-align:center}
+#maps{display:grid;gap:5px;max-height:min(58vh,520px);overflow:auto}
+#maps button{text-align:left;padding:9px 12px;background:var(--card2);border:1px solid var(--bd);color:var(--fg)}#maps button:hover{border-color:#3d5a45}#maps button.on{border-color:var(--lime)}
+#maps b{display:block;font:800 15px 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase}#maps i{font:600 10.5px 'JetBrains Mono',monospace;font-style:normal;color:var(--mut)}#maps span{display:block;font-size:11.5px;color:var(--mut);margin-top:2px}
+.lbl2{font:800 11px 'Barlow Condensed',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
+#styles{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:14px}
+#styles button{padding:8px 6px;background:var(--card2);border:1px solid var(--bd);color:var(--mut);font:800 12px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:6px}
+#styles button.on{border-color:var(--lime);color:var(--lime)}
+#styles i{display:block;width:100%;height:14px;background:linear-gradient(90deg,var(--a) 0 30%,var(--b) 30% 55%,var(--c) 55% 80%,var(--d) 80%)}
+#globe{position:relative;z-index:1;justify-self:center;width:min(100%,calc(100vh - 80px));aspect-ratio:1;display:block}
+@media(max-width:860px){#menu{grid-template-columns:1fr;align-items:start;padding-top:28px}#globe{position:absolute;right:-22vw;top:50%;width:min(110vw,620px);transform:translateY(-50%);opacity:.3;pointer-events:none;z-index:0}.ttl{white-space:normal}#stops,#maps{max-height:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Map"></canvas>
+
+<div id="top">
+ <a class="logo" href="#" aria-label="ZombieFront"><span class="mk">Z</span><span class="txt">ZOMBIEFRONT</span></a>
+ <div id="mapName" title="Where you are"></div>
+ <div id="phase" class="day"><span class="dot"></span><span id="phaseTxt">Build</span><span class="num" id="clock">0:45</span></div>
+ <div class="stats">
+  <div class="stat" id="civStat" title="Civilians in the town. Every one of the dead that gets in takes one."><span class="lbl">Civilians</span><span class="num" id="civs">100/100</span></div>
+  <div class="stat" title="Gold: built and spent on upgrades. Passed waves pay."><span class="lbl">Gold</span><span class="num" id="gold">0</span></div>
+  <div class="stat" title="Troop pool for paratroop drops. It refills over time."><span class="lbl">Troops</span><span class="num" id="troops">0</span></div>
+  <div class="stat" title="Command Post"><span class="lbl">CP</span><span id="cpbar"><i></i></span></div>
+  <div class="stat" id="linesStat" title="Lines still holding this wave" hidden><span class="lbl">Lines</span><span class="num" id="linesN">0/0</span></div>
+  <div class="stat" title="Dead on the map"><span class="lbl">Horde</span><span class="num" id="zc">0</span></div>
+ </div>
+</div>
+
+<div id="toasts"></div>
+<div id="hint"></div>
+<div id="pick" hidden><h3>Wave cleared · pick one</h3><div class="row" id="pickRow"></div></div>
+
+<div id="dock">
+ <button data-tool="turret" class="key" data-key="1" title="Turret: rapid fire, short reach (1)"><canvas class="ic"></canvas>Turret<small></small></button>
+ <button data-tool="mortar" class="key" data-key="2" title="Mortar: long reach, splash (2)"><canvas class="ic"></canvas>Mortar<small></small></button>
+ <button data-tool="mlrs" class="key" data-key="3" title="MLRS: a rocket salvo over the thickest crowd, far off (3)"><canvas class="ic"></canvas>MLRS<small></small></button>
+ <button data-tool="garrison" class="key" data-key="4" title="Garrison: a strongpoint that releases troops. Upgrade it for more (4)"><canvas class="ic"></canvas>Garrison<small></small></button>
+ <button data-tool="drop" class="key" data-key="5" title="Paratroops: a squad lands where you tap and goes hunting (5)"><canvas class="ic"></canvas>Troops<small id="nDrop">8</small></button>
+ <span class="sep"></span>
+ <button data-tool="heli" class="key" data-key="H" title="Helicopter: comes up for the whole run and flies from crowd to crowd (H)" hidden><canvas class="ic"></canvas>Heli<small id="nHeli">×0</small></button>
+ <button data-tool="fire" class="key" data-key="G" title="Fire bomb: the ground burns (G)" hidden><canvas class="ic"></canvas>Fire<small id="nFire">×0</small></button>
+ <button data-tool="strike" class="key" data-key="A" title="Airstrike (A)" hidden><canvas class="ic"></canvas>Strike<small id="nStrike">ready</small></button>
+ <button data-tool="tank" class="key" data-key="T" title="Tank column: rolls out of the Command Post and hunts (T)" hidden><canvas class="ic"></canvas>Tank<small id="nTank">ready</small></button>
+ <button data-tool="boat" class="key" data-key="B" title="Gunboat: comes in off the water and shells the crowd (B)" hidden><canvas class="ic"></canvas>Gunboat<small id="nBoat">ready</small></button>
+ <span class="sep"></span>
+ <button data-tool="up" class="key" data-key="U" title="Upgrade a garrison: more troops released, more kept alive (U)"><canvas class="ic"></canvas>Upgrade<small>L2 · L3</small></button>
+ <button data-tool="sell" class="key" data-key="X" title="Remove a building for half back (X)"><canvas class="ic"></canvas>Sell<small>½</small></button>
+ <span class="sep"></span>
+ <button id="next" class="key" data-key="N" title="Bring the next wave now (N)"><canvas class="ic"></canvas>Send<small id="nextIn">&nbsp;</small></button>
+ <button id="spd" title="Game speed"><canvas class="ic"></canvas>1×<small>speed</small></button>
+ <button id="pause" class="key" data-key="P" title="Pause (P)"><canvas class="ic"></canvas>Pause<small>&nbsp;</small></button>
+</div>
+
+<div class="ov" id="start">
+ <div id="menu">
+  <div id="ver"></div>
+  <div id="mLeft">
+   <div id="brand"><div class="big-mk">Z</div><h1 class="ttl">Zombie<em>Front</em></h1></div>
+   <div id="startSub"></div>
+   <div class="mp" id="pHome">
+    <button class="mb green" id="mCamp">Campaign<small id="mCampSub"></small></button>
+    <button class="mb blue" id="mFree">Free play<small>6 fronts</small></button>
+    <button class="mb" id="mHow">How to play</button>
+    <button class="mb" id="mSet">Settings</button>
+   </div>
+   <div class="mp" id="pCamp" hidden>
+    <div class="ph"><button class="back" data-back="pHome">‹ Back</button><span>Campaign</span><span class="sub">East to West</span></div>
+    <div id="stops"></div>
+   </div>
+   <div class="mp" id="pDetail" hidden>
+    <div class="ph"><button class="back" id="dBack">‹ Back</button><span id="dHead">Campaign</span></div>
+    <div id="detail">
+     <h3 id="dPlace"></h3><div id="dKind"></div><p id="dBlurb"></p>
+     <div id="dLines"></div>
+     <div id="levels"></div>
+     <div id="modes"></div>
+     <button class="mb green" id="go">Hold the line<small>▶</small></button>
+    </div>
+   </div>
+   <div class="mp" id="pFree" hidden>
+    <div class="ph"><button class="back" data-back="pHome">‹ Back</button><span>Free play</span><span class="sub">7 waves · every skill</span></div>
+    <div id="maps"></div>
+   </div>
+   <div class="mp" id="pSet" hidden>
+    <div class="ph"><button class="back" data-back="pHome">‹ Back</button><span>Settings</span></div>
+    <p class="lbl2">Map style</p>
+    <div id="styles"></div>
+    <p class="lbl2">Progress</p>
+    <button class="mb red" id="wipe">Reset campaign progress</button>
+   </div>
+   <div class="mp" id="pHow" hidden>
+    <div class="ph"><button class="back" data-back="pHome">‹ Back</button><span>How to play</span></div>
+    <p id="how">The dead come in waves off the beach, walking west. Put <b>turrets</b>, <b>mortars</b> and <b>MLRS</b> at the choke points, set <b>garrisons</b> that release troops, and drop <b>paratroops</b> wherever it is thickest. Every one of the dead that reaches the town takes a civilian. Pass with any left; stars are for how many you protected. Gold from passed waves upgrades what holds.</p>
+    <div id="keys"><b>1–5</b><span>Turret · Mortar · MLRS · Garrison · Paratroops</span><b>H G A T B</b><span>Helicopter · Fire bomb · Airstrike · Tank column · Gunboat</span><b>U</b><span>Upgrade what you tap</span><b>X</b><span>Sell for half</span><b>N</b><span>Send the next wave now</span><b>P</b><span>Pause</span><b>drag</b><span>Look around · pinch or wheel to zoom</span></div>
+   </div>
+  </div>
+  <canvas id="globe" aria-label="The road west across America"></canvas>
+ </div>
+</div>
+
+<div class="ov" id="end" hidden>
+ <div class="panel">
+  <h1 id="endTitle">Pass</h1>
+  <h2 id="endSub"></h2>
+  <div id="endMedal" hidden></div>
+  <p id="endCivs"></p>
+  <div class="grid">
+   <div><b id="eNights">0</b><span>waves held</span></div>
+   <div><b id="eKills">0</b><span>dead stopped</span></div>
+   <div><b id="eBuilt">0</b><span>things built</span></div>
+   <div><b id="eTroops">0</b><span>troops lost</span></div>
+   <div id="eLinesBox"><b id="eLines">0%</b><span>of the line held</span></div>
+   <div><b id="eInf">0%</b><span>ground taken</span></div>
+  </div>
+  <button class="btn" id="again">Play again</button>
+  <button class="btn ghost" id="toCamp">Back to the road</button>
+ </div>
+</div>
+
+<script>window.ZF_ART={}</script>
+<script>
+/* ZombieFront rules (Milestone 2).
+ * Pure game logic, no DOM. Loaded by public/zombie.html in the browser and by Node
+ * (tests now, the multiplayer server later), so every client plays by the same rules.
+ * Zombies live in typed arrays, never one object per zombie.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ZF = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ---------- tiles ----------
+  const T = { WATER: 0, GRASS: 1, SAND: 2, ROUGH: 3, BLUFF: 4, SNOW: 5, ROAD: 6, BUILDING: 7, FORD: 8, WOODS: 9, DUGOUT: 10 };
+  const T_NAME = ['Sea', 'Farmland', 'Beach', 'Hedgerow', 'Mountain', 'Snow', 'Street', 'Block', 'Shallows', 'Woods', 'Dugout'];
+  const T_COST = [0, 10, 12, 18, 0, 17, 8, 0, 22, 0, 12];      // flow-field cost per step (0 = impassable)
+  const T_SPEED = [0, 1, 0.85, 0.55, 0, 0.6, 1.15, 0, 0.5, 0, 0.85]; // walker speed factor
+  const COVER = 0.5;                                        // a dugout halves what the dead and the shells do to whoever holds it
+  const SWIM_COST = 14, SWIM_SPEED = 0.8;                   // swimmers only
+
+  // ---------- zombies ----------
+  const Z = { WALKER: 0, RUNNER: 1, BRUTE: 2, SWIMMER: 3, SPITTER: 4, BOSS: 5 };
+  const KINDS = [
+    { id: 'walker', name: 'Walker', speed: 1.0, hp: 1, dps: 5 },
+    { id: 'runner', name: 'Runner', speed: 2.2, hp: 0.5, dps: 3 },
+    { id: 'brute', name: 'Brute', speed: 0.6, hp: 8, dps: 30, bait: 1 },
+    { id: 'swimmer', name: 'Swimmer', speed: 1.4, hp: 1, dps: 5, swim: 1 },
+    { id: 'spitter', name: 'Spitter', speed: 0.8, hp: 2, dps: 7, range: 4 },
+    { id: 'boss', name: 'Horde Boss', speed: 0.5, hp: 40, dps: 60, bait: 1 },
+  ];
+
+  // ---------- structures ----------
+  const S = { NONE: 0, WALL: 1, TURRET: 2, CP: 3, GATE: 4, MORTAR: 5, LIGHT: 6, BARRACKS: 7, DEPOT: 8, HARBOUR: 9, GARRISON: 10, MLRS: 11 };
+  const BUILD = {
+    wall: { id: S.WALL, name: 'Wall', cost: 8, hp: 80, off: 1 },      // walls are gone from the game (kept for the old maps and tests)
+    gate: { id: S.GATE, name: 'Gate', cost: 20, hp: 100, off: 1 },
+    turret: { id: S.TURRET, name: 'Turret', cost: 150, hp: 160, range: 7, rate: 9, dmg: 1, acc: 0.8 },   // rapid fire, short reach
+    mortar: { id: S.MORTAR, name: 'Mortar', cost: 250, hp: 140, range: 16, min: 3, reload: 2.5, dmg: 4, splash: 1.8, flight: 0.9 },
+    mlrs: { id: S.MLRS, name: 'MLRS', cost: 400, hp: 140, range: 24, min: 6, reload: 7, rockets: 6, dmg: 3, splash: 2, flight: 1.6, scatter: 2.2 },   // a rocket battery: a salvo scattered over the thickest crowd, far off
+    garrison: { id: S.GARRISON, name: 'Garrison', cost: 200, hp: 400, range: 5, rate: 4, dmg: 1, acc: 0.7, releases: 1 },   // a strongpoint: rifles, and it releases troops, more per level
+    light: { id: S.LIGHT, name: 'Searchlight', cost: 100, hp: 100, range: 11, cone: 0.45, slow: 0.35, acc: 0.15, turn: 1.2, off: 1 },
+    barracks: { id: S.BARRACKS, name: 'Barracks', cost: 200, hp: 200, troops: 40, off: 1 },
+    depot: { id: S.DEPOT, name: 'Depot', cost: 200, hp: 150, gold: 70, off: 1 },
+    harbour: { id: S.HARBOUR, name: 'Harbour', cost: 180, hp: 150, coastal: 1, every: 15000, pay: 50, off: 1 },
+  };
+  const BY_ID = []; for (const k in BUILD) BY_ID[BUILD[k].id] = k;
+  const GUNS = { [S.TURRET]: 1, [S.MORTAR]: 1, [S.LIGHT]: 1, [S.GARRISON]: 1, [S.MLRS]: 1 };
+  const MENU = ['turret', 'mortar', 'mlrs', 'garrison'];   // what the dock offers; the rest of BUILD is off
+  // troops are units on the map: dropped where you tap, or released by a garrison. They walk to the dead, shoot, and go looking for more
+  const TROOP = { hp: 5, speed: 2.4, range: 4, rate: 3, dmg: 1, acc: 0.75, sight: 10, bite: 0.8 };
+  const BLOCK_COST = 130;
+  const CP_HP = 1500, CP_SIZE = 3;
+  const SELL_BACK = 0.5;
+  // skills: each one recharges after use. Paratroops come out of the troop pool, the rest are free. A level unlocks them in turn
+  const SPECIALS = {
+    drop: { name: 'Paratroops', cd: 15000, troops: 8 },                                  // a squad lands where you tap and goes hunting
+    heli: { name: 'Helicopter', cd: 90000, radius: 5, dur: 0, max: 3, rate: 14, dmg: 2, speed: 7, sight: 18 },   // a gunship: flies to the nearest crowd, works it, moves on. It stays up for the whole run (dur 0 = no time limit), up to `max` of them
+    fire: { name: 'Fire bomb', cd: 45000, radius: 3.6, dur: 10000, every: 500, dmg: 2 },  // the ground burns: nothing walks through it for long
+    strike: { name: 'Airstrike', cd: 60000, radius: 4, dmg: 40, delay: 1500 },
+    tank: { name: 'Tank column', cd: 90000, dur: 45000, hp: 300, speed: 2.2, range: 7, reload: 1.5, dmg: 6, splash: 1.6, rate: 8, mg: 1, acc: 0.8 },   // a tank drives to the spot, then hunts: cannon and a hull MG
+    boat: { name: 'Gunboat', cd: 75000, dur: 30000, range: 22, min: 4, reload: 2, dmg: 5, splash: 2.4, flight: 1.4, reach: 30 },   // comes in off the water nearest the spot and shells the crowd
+    flare: { name: 'Flare', cost: 0, cd: 30000, radius: 6, dur: 8000, slow: 0.45, off: 1 },   // gone from the game; the slow-down code stays for the old maps
+  };
+  const SKILL_IDS = ['drop', 'heli', 'fire', 'strike', 'tank', 'boat'];
+
+  // ---------- run & waves ----------
+  const TICK = 1000 / 30;
+  // One run in daylight, wave after wave. The phases keep their old names inside the rules:
+  // 'day' is the build gap before a wave, 'dusk' the incoming warning, 'night' the wave itself
+  // (it ends as soon as the last of them is down), 'dawn' the pause after a wave: income and an upgrade pick.
+  const RULES = {
+    nights: 7,                                // waves in a skirmish run
+    startGold: 700,
+    dayMs: n => (n === 1 ? 45000 : 25000),    // build gap before a wave; Send skips the rest of it
+    duskMs: 4000,                             // "incoming"
+    nightMs: n => Math.min(300000, 180000 + 10000 * (n - 1)),  // the most a wave can last; it ends early once they are all down
+    dawnMs: 15000,                            // pick an upgrade; the first one is taken if time runs out
+    waveMinMs: 3000,                          // a wave lasts at least this long, so an empty wave still reads as one
+    spawnShare: 0.3,                          // the wave comes ashore during this share of its time
+    horde: n => Math.round(80 * Math.pow(1.42, n - 1)),   // a crowd, not a handful: more of them, each weaker
+    walkers: n => Math.round(80 * Math.pow(1.42, n - 1)),  // Milestone 1 name for the horde size
+    civs: 100,                                // civilians in the town; every one of the dead that gets in takes one
+    civZone: 2.5,                             // maps without a town line: at the Command Post itself counts as in the town
+    breachPast: 8,                            // a line counts the dead this far past it, clear of the guns at its ways through
+    mix: n => ({ runner: n >= 2 ? 0.15 : 0, brute: n >= 3 ? 0.04 + 0.01 * (n - 3) : 0, swimmer: n >= 4 ? 0.08 : 0, spitter: n >= 5 ? 0.05 : 0 }),
+    beaches: n => Math.min(5, 1 + n),
+    walkerHp: n => 2 + Math.floor((n - 1) / 3),
+    walkerSpeed: 1.0,
+    walkerDps: 5,
+    bounty: 1,
+    incomeBase: 250,
+    incomePerTiles: 40,
+    reclaimPerDawn: 120,
+    cpRepairShare: 0.25,
+    troopBase: 60, troopRegenDay: 3, troopRegenNight: 1, // per second
+    clearCost: 1, expandCost: 2,               // troops per tile
+    breach: 6,                                 // this many dead past a line at once and the line has fallen
+    buildMsTaken: 8000,                        // building on land the dead hold takes this long; on clean land it is instant
+    lineBonus: 40,                             // gold at dawn for each line that held all night
+    squad: 8,                                  // paratroops: one drop is this many, paid from the troop pool
+    unitMax: 400,                              // troops on the map at once
+    garrisonEvery: 12000,                      // a garrison releases a squad this often
+    garrisonSquad: lv => 1 + lv,               // this many at a time, by the garrison's level
+    garrisonHold: lv => 4 * (1 + lv),          // and keeps at most this many of its own alive
+    upMul: [0.8, 1.2],                         // an upgrade to level 2 costs 0.8x the unit, to level 3 1.2x (paid from what passed waves earn)
+    upMax: 3,
+  };
+  const MAXZ = 8000;
+
+  // ---------- dawn upgrades (pick one of three) ----------
+  const UPGRADES = [
+    { id: 'rate', name: 'Belt feed', text: 'MG turrets fire 25% faster', apply: m => { m.turretRate *= 1.25; } },
+    { id: 'range', name: 'Raised mounts', text: 'MG turrets reach 1.5 tiles further', apply: m => { m.turretRange += 1.5; } },
+    { id: 'acc', name: 'Sights', text: 'MG turrets hit 10% more often', apply: m => { m.turretAcc += 0.1; } },
+    { id: 'drill', name: 'Drill', text: 'Troops hit 50% harder', apply: m => { m.troopDmg *= 1.5; } },
+    { id: 'reserves', name: 'Reserves', text: 'Garrisons release 2 more troops at a time', apply: m => { m.garrisonExtra += 2; } },
+    { id: 'splash', name: 'Heavy shells', text: 'Mortar blasts are 40% wider', apply: m => { m.mortarSplash *= 1.4; } },
+    { id: 'income', name: 'Requisitions', text: '+120 gold every dawn', apply: m => { m.incomeAdd += 120; } },
+    { id: 'rail', name: 'Timetables', text: 'Depots pay 50% more', apply: m => { m.depotMul *= 1.5; } },
+    { id: 'cp', name: 'Sandbags', text: 'Command Post +40% health, fully repaired', apply: (m, g) => { g.cpMax = Math.round(g.cpMax * 1.4); g.cpHp = g.cpMax; } },
+    { id: 'air', name: 'Air cover', text: 'Skills recharge 35% faster', apply: m => { m.specialCd *= 0.65; } },
+    { id: 'troops', name: 'Volunteers', text: 'Troop cap +50%', apply: m => { m.troopCap *= 1.5; } },
+    { id: 'light', name: 'Arc lamps', text: 'Searchlights slow 50% more', apply: m => { m.lightSlow *= 1.5; } },
+  ];
+
+  // ---------- rng / noise ----------
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function noise(seed, gw, gh) {
+    const r = rng(seed), R = [];
+    for (let i = 0; i < (gw + 1) * (gh + 1); i++) R.push(r());
+    const sm = t => t * t * (3 - 2 * t);
+    return (x, y) => {
+      x = Math.max(0, Math.min(0.9999, x)); y = Math.max(0, Math.min(0.9999, y));
+      const fx = x * gw, fy = y * gh, ix = Math.floor(fx), iy = Math.floor(fy);
+      const tx = sm(fx - ix), ty = sm(fy - iy);
+      const a = R[iy * (gw + 1) + ix], b = R[iy * (gw + 1) + ix + 1], c = R[(iy + 1) * (gw + 1) + ix], d = R[(iy + 1) * (gw + 1) + ix + 1];
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    };
+  }
+  const walk = t => T_COST[t] > 0;
+
+  function distField(terr, W, H, seed) {
+    // 4-neighbour BFS distance from tiles where seed(i) is true, over every tile
+    const d = new Int16Array(W * H).fill(-1), q = new Int32Array(W * H);
+    let qh = 0, qt = 0;
+    for (let i = 0; i < W * H; i++) if (seed(i)) { d[i] = 0; q[qt++] = i; }
+    while (qh < qt) {
+      const i = q[qh++], x = i % W;
+      if (x > 0 && d[i - 1] < 0) { d[i - 1] = d[i] + 1; q[qt++] = i - 1; }
+      if (x < W - 1 && d[i + 1] < 0) { d[i + 1] = d[i] + 1; q[qt++] = i + 1; }
+      if (i >= W && d[i - W] < 0) { d[i - W] = d[i] + 1; q[qt++] = i - W; }
+      if (i < W * (H - 1) && d[i + W] < 0) { d[i + W] = d[i] + 1; q[qt++] = i + W; }
+    }
+    return d;
+  }
+
+  // ---------- maps ----------
+  // Real places, fictional scenarios. Hand-laid from the real geography for now; the map maker's
+  // Natural Earth import replaces the coastlines later. No real units, insignia or flags.
+  function fill(terr, W, x0, y0, x1, y1, t) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) terr[y * W + x] = t; }
+  function clearYard(terr, W, cp, r) { for (let y = cp.y - r; y <= cp.y + r; y++) for (let x = cp.x - r; x <= cp.x + r; x++) if (Math.hypot(x - cp.x, y - cp.y) <= r + 0.5) terr[y * W + x] = T.GRASS; }   // a round yard, not a square
+  function polyDist(px, py, pts) {
+    let best = 1e9, bt = 0, acc = 0, tot = 0;
+    for (let k = 1; k < pts.length; k++) tot += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, ay] = pts[k - 1], [bx, by] = pts[k], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)), d = Math.hypot(px - ax - t * dx, py - ay - t * dy);
+      const L = Math.sqrt(L2);
+      if (d < best) { best = d; bt = (acc + t * L) / tot; }
+      acc += L;
+    }
+    return [best, bt];
+  }
+
+  // ---------- linear routes ----------
+  // A route is a road in a line, west to east, cut by barriers (ridge, river, woods). The only ways
+  // through are the tunnels, bridges and cuttings on the tracks: those are the choke points, and each
+  // barrier is a line to hold. The dead come in at the west end; you own the whole road.
+  const BARRIER = { ridge: ['Ridge', 'Tunnel'], river: ['River', 'Bridge'], woods: ['Woods', 'Cutting'], seawall: ['Seawall', 'Ramp'], row: ['Seafront row', 'Street'], blocks: ['Blocks', 'Avenue'] };
+  function routeMap(s) {
+    const W = s.w || 120, H = s.h || 56, tracks = s.tracks || [12, 28, 44], sea = s.west === 'sea', beach = s.beach || 13;
+    const tn = tracks.length === 3 ? ['North', 'Middle', 'South'] : tracks.map((t, k) => (k === 0 ? 'North' : k === tracks.length - 1 ? 'South' : 'Track ' + (k + 1)));
+    const m = {
+      id: s.id, name: s.name, kind: 'Linear route', blurb: s.blurb, w: W, h: H, seed: s.seed, route: 1,
+      cp: s.cp, own: {}, night: s.night || { scale: 1.3, spawn: 0.25 }, zspeed: 1.4, tracks, segs: s.segs, horde: s.horde || 1,   // the road is long: they walk it faster
+      spawns: tracks.map((t, k) => ({
+        name: tn[k] + (sea ? ' beach' : ' road'), type: sea ? 'sea' : 'edge', x0: 0, x1: sea ? (s.spawnX || beach + 4) : 0,
+        y0: k ? Math.ceil((tracks[k - 1] + t) / 2) : 0, y1: k < tracks.length - 1 ? Math.ceil((t + tracks[k + 1]) / 2) - 1 : H - 1,
+      })),
+      fronts: [], chokes: [],
+    };
+    // nothing runs dead straight: the tracks wind, and every bank and tree line wanders
+    const ph = k => (s.seed % 97) * 0.13 + k * 2.1;
+    const trackY = (k, x) => Math.max(3, Math.min(H - 4, Math.round(tracks[k] + 3.2 * Math.sin(x / 11 + ph(k)) + 1.6 * Math.sin(x / 4.7 + ph(k) * 1.7))));
+    const edge = (x, y, j, urban) => x + (urban ? Math.round(1.4 * Math.sin(y / 6.5 + ph(j) + x) + 0.8 * Math.sin(y / 2.9 + ph(j) * 2.3)) : Math.round(2.2 * Math.sin(y / 6.5 + ph(j) + x) + 1.2 * Math.sin(y / 2.9 + ph(j) * 2.3)));   // built things wander less than banks and tree lines
+    const URBAN = { seawall: 1, row: 1, blocks: 1 };
+    m.trackY = trackY;
+    for (const g of s.segs) {
+      const B = BARRIER[g.t], open = g.open || tracks.map((t, k) => k);
+      if (B) {
+        m.fronts.push({ name: g.name || B[0], type: g.t, x0: g.x0, x: g.x1 + 4, ways: open.length });
+        for (const k of open) m.chokes.push({ x: g.x1 + 5, y: trackY(k, g.x1 + 5), w: g.x0 - 4, front: m.fronts.length - 1, name: tn[k] + ' ' + B[1].toLowerCase() });
+      } else if (g.t === 'town' && s.cp.x >= g.x0 && s.cp.x <= g.x1) m.fronts.push({ name: g.name || 'Town limits', type: 'town', x0: g.x0, x: g.x0 + 2, ways: 0 });
+    }
+    m.build = () => {
+      const terr = new Uint8Array(W * H).fill(s.base || T.GRASS), n1 = noise(s.seed, 10, 6), n2 = noise(s.seed + 5, 24, 12);
+      const wob = (x, y) => Math.round((n1(x / W, y / H) - 0.5) * 5);
+      s.segs.forEach((g, j) => {
+        for (let y = 0; y < H; y++) {
+          if (g.t === 'town') {
+            // streets that bend: lanes between the tracks and cross streets every so often, houses in between
+            const a = edge(g.x0, y, j), b = edge(g.x1, y, j + 9);
+            for (let x = Math.max(0, a); x <= Math.min(W - 1, b); x++) {
+              if (y < 2 || y >= H - 2) continue;
+              const u = x + Math.round(2 * Math.sin(y / 8 + ph(j))), v = y + Math.round(2.4 * Math.sin(x / 9 + ph(j + 3)));
+              terr[y * W + x] = (((u - g.x0) % 9 + 9) % 9 < 2 || ((v % 8) + 8) % 8 < 2 || x === a || x === b) ? T.ROAD : T.BUILDING;
+            }
+            continue;
+          }
+          const a = edge(g.x0, y, j, URBAN[g.t]), b = edge(g.x1, y, j + 9, URBAN[g.t]);
+          for (let x = Math.max(0, a); x <= Math.min(W - 1, b); x++) {
+            const i = y * W + x;
+            if (g.t === 'ridge' || g.t === 'seawall') terr[i] = T.BLUFF; else if (g.t === 'woods') terr[i] = T.WOODS; else if (g.t === 'river') terr[i] = T.WATER;
+            else if (g.t === 'row' || g.t === 'blocks') terr[i] = T.BUILDING;
+            else if (g.t === 'scrub' && n2(x / W, y / H) > 0.42) terr[i] = T.ROUGH;
+            else if (g.t === 'park' && n2(x / W, y / H) > 0.5) terr[i] = T.WOODS;   // palms and scrub, with ways round
+          }
+        }
+      });
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, w = wob(x, y);
+        if (sea && x < 6 + w) terr[i] = T.WATER; else if (sea && x < beach + w) terr[i] = T.SAND;
+        if (s.east === 'lake' && x > W - 8 + w) terr[i] = T.WATER;
+        if (terr[i] === (s.base || T.GRASS) && terr[i] === T.GRASS && n2(x / W, y / H) > 0.66) terr[i] = T.ROUGH;   // a few thickets
+      }
+      // the tracks run the whole way, except where a barrier has no way through on that track
+      const shut = (x, k) => s.segs.some(g => BARRIER[g.t] && g.open && g.open.indexOf(k) < 0 && x >= g.x0 - 5 && x <= g.x1 + 5);
+      tracks.forEach((t, k) => { for (let x = sea ? beach - 1 : 0; x < W; x++) { const y0 = trackY(k, x); for (let d = -1; d <= 1; d++) { const i = (y0 + d) * W + x; if (shut(x, k) && !walk(terr[i])) continue; if (s.east === 'lake' && terr[i] === T.WATER && x > W - 12) continue; terr[i] = T.ROAD; } } });
+      // dugouts: pits in the sand, 3 by 2, that give cover to whoever holds them
+      for (const [dx, dy] of s.dugouts || []) for (let y = dy; y < dy + 2; y++) for (let x = dx; x < dx + 3; x++) if (x < W && y < H && terr[y * W + x] === T.SAND) terr[y * W + x] = T.DUGOUT;
+      for (const cx of s.cross || []) { const ya = trackY(0, cx), yb = trackY(tracks.length - 1, cx); for (let y = ya; y <= yb; y++) { const x = cx + Math.round(1.5 * Math.sin(y / 5 + cx)); for (let d = 0; d < 2; d++) terr[y * W + x + d] = T.ROAD; } }
+      clearYard(terr, W, m.cp, 4);
+      return terr;
+    };
+    return m;
+  }
+  const ROUTES = [
+    // the beach has nothing on it but sand and a few dugouts (user, 2026-12-09): no seawall, no hotels, nothing built
+    { id: 'route', name: 'Beachfront', seed: 1776, west: 'sea', beach: 42, spawnX: 12, h: 72, tracks: [9, 27, 45, 63], cp: { x: 100, y: 36 }, cross: [58, 68, 77],
+      blurb: 'A long open beach with nothing on it but the dugouts somebody left. Behind it the dunes, with four ways through, then the town.',
+      dugouts: [[16, 6], [22, 20], [15, 33], [26, 42], [18, 55], [30, 63], [36, 14], [38, 50]],
+      segs: [{ t: 'ridge', x0: 46, x1: 52, name: 'The dunes' }, { t: 'scrub', x0: 58, x1: 72 }, { t: 'town', x0: 80, x1: 116 }] },
+    { id: 'mojave', name: 'Desert Pass', seed: 1926, base: T.SAND, cp: { x: 90, y: 28 }, cross: [8, 26, 54, 60], horde: 1.1,
+      blurb: 'One canyon through the first ridge. Everything funnels into it, then fans out again.',
+      segs: [{ t: 'ridge', x0: 12, x1: 22, open: [1], name: 'Canyon' }, { t: 'scrub', x0: 28, x1: 40 }, { t: 'ridge', x0: 44, x1: 50, open: [0, 2], name: 'Twin cuts' }, { t: 'town', x0: 66, x1: 112 }] },
+    { id: 'pines', name: 'High Pines', seed: 1882, base: T.SNOW, cp: { x: 94, y: 28 }, cross: [6, 30, 46, 64], horde: 1.15,
+      blurb: 'Snow slows them between three belts of forest and rock.',
+      segs: [{ t: 'woods', x0: 10, x1: 26, name: 'West pines' }, { t: 'ridge', x0: 36, x1: 43, open: [0, 1], name: 'Summit' }, { t: 'woods', x0: 53, x1: 61, open: [1, 2], name: 'East pines' }, { t: 'town', x0: 72, x1: 114 }] },
+    { id: 'rio', name: 'River Crossing', seed: 1706, base: T.SAND, cp: { x: 92, y: 28 }, cross: [8, 28, 44, 56], horde: 1.2,
+      blurb: 'Three bridges, then a ridge with two cuts. Swimmers ignore the bridges.',
+      segs: [{ t: 'river', x0: 14, x1: 22, name: 'The river' }, { t: 'ridge', x0: 34, x1: 40, open: [1, 2], name: 'Mesa' }, { t: 'scrub', x0: 46, x1: 54 }, { t: 'town', x0: 62, x1: 114 }] },
+    { id: 'plains', name: 'High Plains', seed: 1887, cp: { x: 92, y: 29 }, tracks: [8, 22, 36, 50], cross: [6, 32, 44, 58], horde: 1.25,
+      blurb: 'Four tracks and almost nothing in the way. One creek to hold.',
+      segs: [{ t: 'scrub', x0: 12, x1: 28 }, { t: 'river', x0: 35, x1: 43, name: 'The creek' }, { t: 'town', x0: 64, x1: 114 }] },
+    { id: 'tworivers', name: 'Two Rivers', seed: 1898, cp: { x: 92, y: 28 }, cross: [8, 28, 48, 62], horde: 1.3,
+      blurb: 'Two bridges, then one. Lose the second river and only the woods are left.',
+      segs: [{ t: 'river', x0: 14, x1: 22, open: [0, 2], name: 'First river' }, { t: 'river', x0: 34, x1: 42, open: [1], name: 'Second river' }, { t: 'woods', x0: 52, x1: 58, name: 'Oak belt' }, { t: 'town', x0: 68, x1: 114 }] },
+    { id: 'bigriver', name: 'The Big River', seed: 1764, cp: { x: 86, y: 28 }, cross: [6, 22, 48, 52], horde: 1.4,
+      blurb: 'The Ohio, wide and slow, with two long bridges. Hold them or fight in the streets.',
+      segs: [{ t: 'woods', x0: 10, x1: 18, name: 'Bottom woods' }, { t: 'river', x0: 26, x1: 44, open: [0, 2], name: 'The big river' }, { t: 'town', x0: 56, x1: 114 }] },
+    { id: 'lakeshore', name: 'The Last Shore', seed: 1871, cp: { x: 88, y: 28 }, cross: [44, 56], east: 'lake', horde: 1.5,
+      blurb: 'The end of the road. Streets all the way, one river, and the ocean at your back. Whatever they were walking to, it is here.',
+      segs: [{ t: 'town', x0: 6, x1: 40, name: 'Suburbs' }, { t: 'river', x0: 46, x1: 52, name: 'City river' }, { t: 'town', x0: 60, x1: 108, name: 'Downtown' }] },
+  ];
+
+  const MAPS = {
+    normandy: {
+      id: 'normandy', name: 'Normandy Coast', kind: 'Beach landing', w: 240, h: 150, seed: 1944,
+      blurb: 'Five beaches. The bluffs and their gaps are your choke points.',
+      cp: { x: 128, y: 120 }, own: { sea: 8 },
+      spawns: [
+        { name: 'Quinéville', type: 'sea', x0: 40, x1: 62, y0: 20, y1: 62 },
+        { name: 'Grandcamp', type: 'sea', x0: 66, x1: 96, y0: 55, y1: 85 },
+        { name: 'Vierville', type: 'sea', x0: 97, x1: 150, y0: 50, y1: 80 },
+        { name: 'Arromanches', type: 'sea', x0: 151, x1: 200, y0: 50, y1: 80 },
+        { name: 'Ouistreham', type: 'sea', x0: 201, x1: 239, y0: 50, y1: 80 },
+      ],
+      build(m) {
+        const W = m.w, H = m.h, terr = new Uint8Array(W * H);
+        const n1 = noise(m.seed, 12, 8), n2 = noise(m.seed + 7, 30, 20), n3 = noise(m.seed + 13, 6, 4);
+        const wob = (u, v) => (n1(u, v) - 0.5) * 5 + (n2(u, v) - 0.5) * 2;
+        const coastY = x => 61 + 3 * Math.sin(x / 13) + 2 * Math.sin(x / 5.3) + Math.exp(-Math.pow((x - 70) / 7, 2)) * 15;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const u = x / W, v = y / H, w = wob(u, v), i = y * W + x;
+          let land = x < 56 + w * 0.8 ? y > 12 + w + 2 * Math.sin(x / 9) : y > coastY(x) + w * 0.6;
+          if (land && y < 108 && Math.abs(x - (212 + 3 * Math.sin(y / 9))) < (y < 80 ? 2.6 : 1.6)) land = false;
+          terr[i] = land ? T.GRASS : T.WATER;
+        }
+        const ds = distField(terr, W, H, i => terr[i] === T.WATER);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x; if (terr[i] === T.WATER) continue;
+          const d = ds[i], u = x / W, v = y / H, orne = Math.abs(x - 212) < 6 && y > 70;
+          if (d <= 3 && !orne) terr[i] = T.SAND;
+          if (x >= 86 && x <= 92 && d <= 3 && y < 80) terr[i] = T.BLUFF;
+          if (x >= 97 && x <= 152 && d >= 5 && d <= 7 && ![103, 116, 128, 140, 150].some(g => Math.abs(x - g) <= 1)) terr[i] = T.BLUFF;
+          if ((x < 66 || x > 160) && d >= 4 && d <= 6 && n2(u, v) > 0.35) terr[i] = T.ROUGH;
+          if (d > 9 && terr[i] === T.GRASS && n3(u, v) * 0.6 + n2(u, v) * 0.4 > 0.62 && (x % 9 === 0 || y % 7 === 0)) terr[i] = T.ROUGH;
+        }
+        clearYard(terr, W, m.cp, 6);
+        return terr;
+      },
+    },
+    kanto: {
+      id: 'kanto', name: 'Japanese Coast', kind: 'Beach + city', w: 240, h: 150, seed: 1923,
+      blurb: 'A bay, a harbour city and the hills behind it. Hordes come from the sea and from inland.',
+      cp: { x: 118, y: 44 }, own: { r: 62, sea: 5 },
+      spawns: [
+        { name: 'Shōnan beach', type: 'sea', x0: 0, x1: 92, y0: 100, y1: 149 },
+        { name: 'Harbour docks', type: 'sea', x0: 92, x1: 150, y0: 70, y1: 100 },
+        { name: 'Bōsō shore', type: 'sea', x0: 140, x1: 200, y0: 85, y1: 149 },
+        { name: 'Pacific coast', type: 'sea', x0: 200, x1: 239, y0: 60, y1: 149 },
+        { name: 'Northern hills', type: 'edge', x0: 40, x1: 200, y0: 0, y1: 0 },
+      ],
+      build(m) {
+        const W = m.w, H = m.h, terr = new Uint8Array(W * H);
+        const n1 = noise(m.seed, 10, 7), n2 = noise(m.seed + 5, 28, 18);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const u = x / W, v = y / H, w = (n1(u, v) - 0.5) * 8 + (n2(u, v) - 0.5) * 3, i = y * W + x;
+          // Sagami coast to the south-west, the bay reaching north into the middle, the Bōsō side, the Pacific to the east
+          const westCoast = 118 + w;
+          const bayHalf = 16 + 6 * Math.sin(y / 11) + w * 0.4;
+          const inBay = y > 80 + w * 0.5 && Math.abs(x - 120 - (y - 80) * 0.15) < bayHalf * Math.min(1, (y - 78) / 12);
+          const pacific = x > 214 + w - Math.max(0, (y - 70) * 0.2);
+          const land = !(x < 92 && y > westCoast) && !inBay && !pacific && !(y > 140 + w * 0.3 && x > 92 && x < 150);
+          terr[i] = land ? T.GRASS : T.WATER;
+          if (land && v < 0.28 && n1(u, v) + (0.28 - v) * 1.6 > 0.95) terr[i] = T.BLUFF;
+          else if (land && v < 0.33 && n2(u, v) > 0.6) terr[i] = T.ROUGH;
+        }
+        // harbour city: blocks and streets round the head of the bay
+        for (let y = 56; y < 84; y++) for (let x = 84; x < 160; x++) {
+          const i = y * W + x; if (terr[i] === T.WATER) continue;
+          const sx = (x - 84) % 9, sy = (y - 56) % 8;
+          terr[i] = sx < 2 || sy < 2 ? T.ROAD : T.BUILDING;
+        }
+        for (let x = 30; x < 210; x++) { const y = 54 + Math.round(3 * Math.sin(x / 20)); for (const yy of [y, y + 1]) if (terr[yy * W + x] !== T.WATER) terr[yy * W + x] = T.ROAD; }
+        for (let y = 20; y < 60; y++) for (const x of [118, 119]) if (terr[y * W + x] !== T.WATER) terr[y * W + x] = T.ROAD;
+        const ds = distField(terr, W, H, i => terr[i] === T.WATER);
+        for (let i = 0; i < W * H; i++) if ((terr[i] === T.GRASS || terr[i] === T.ROUGH) && ds[i] <= 2) terr[i] = T.SAND;
+        clearYard(terr, W, m.cp, 5);
+        return terr;
+      },
+    },
+    alps: {
+      id: 'alps', name: 'Mountain Pass', kind: 'Choke point', w: 240, h: 150, seed: 1800,
+      blurb: 'One long valley through the Alps. Every horde funnels through the gaps.',
+      cp: { x: 140, y: 95 }, own: { r: 45 },
+      spawns: [   // hordes pour out of the high cols and an old railway tunnel
+        { name: 'North col', type: 'tunnel', x0: 58, x1: 72, y0: 50, y1: 56 },
+        { name: 'West valley', type: 'tunnel', x0: 48, x1: 58, y0: 62, y1: 70 },
+        { name: 'Glacier', type: 'tunnel', x0: 150, x1: 164, y0: 28, y1: 36 },
+        { name: 'Old tunnel', type: 'tunnel', x0: 108, x1: 114, y0: 98, y1: 104 },
+        { name: 'East pass', type: 'tunnel', x0: 206, x1: 216, y0: 128, y1: 138 },
+      ],
+      build(m) {
+        const W = m.w, H = m.h, terr = new Uint8Array(W * H).fill(T.BLUFF);
+        const n1 = noise(m.seed, 14, 9);
+        const main = [[45, 0], [50, 30], [70, 55], [100, 70], [130, 85], [150, 105], [175, 120], [205, 132], [239, 140]];
+        const west = [[0, 75], [30, 78], [60, 62], [72, 58]];
+        const glacier = [[165, 0], [160, 30], [150, 55], [140, 80], [135, 86]];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x, w = (n1(x / W, y / H) - 0.5) * 4;
+          const [d1, t1] = polyDist(x, y, main), [d2] = polyDist(x, y, west), [d3] = polyDist(x, y, glacier);
+          // the main valley pinches to narrow gaps along its length
+          const half = 7 + 4 * Math.sin(t1 * 19) + w, pinch = [0.33, 0.52, 0.7].some(p => Math.abs(t1 - p) < 0.02) ? 2.2 : half;
+          if (d1 < pinch || d2 < 5 + w * 0.5 || d3 < 5.5 + w * 0.5) terr[i] = y < 45 || (d3 < 6 && y < 70) ? T.SNOW : T.GRASS;
+        }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Math.hypot((x - 100) / 6, (y - 66) / 3) < 1) terr[y * W + x] = T.WATER;
+        for (let y = 86; y < 105; y++) for (let x = 108; x < 115; x++) terr[y * W + x] = T.ROUGH;
+        clearYard(terr, W, m.cp, 4);
+        return terr;
+      },
+    },
+    city: {
+      id: 'city', name: 'City Siege', kind: 'Urban', w: 240, h: 150, seed: 1066,
+      blurb: 'Streets are lanes and blocks are walls. They come from every edge.',
+      cp: { x: 120, y: 75 }, own: { r: 46 },
+      spawns: [
+        { name: 'North road', type: 'edge', x0: 0, x1: 239, y0: 0, y1: 0 },
+        { name: 'East road', type: 'edge', x0: 239, x1: 239, y0: 0, y1: 149 },
+        { name: 'South road', type: 'edge', x0: 0, x1: 239, y0: 149, y1: 149 },
+        { name: 'West road', type: 'edge', x0: 0, x1: 0, y0: 0, y1: 149 },
+      ],
+      build(m) {
+        const W = m.w, H = m.h, terr = new Uint8Array(W * H), r = rng(m.seed);
+        const xs = [0], ys = [0];
+        while (xs[xs.length - 1] < W) xs.push(xs[xs.length - 1] + 9 + Math.floor(r() * 7));
+        while (ys[ys.length - 1] < H) ys.push(ys[ys.length - 1] + 8 + Math.floor(r() * 6));
+        terr.fill(T.ROAD);
+        for (let a = 0; a < xs.length - 1; a++) for (let b = 0; b < ys.length - 1; b++) {
+          const roll = r(), x0 = xs[a] + 3, x1 = xs[a + 1] - 1, y0 = ys[b] + 3, y1 = ys[b + 1] - 1;
+          const t = roll < 0.12 ? T.GRASS : roll < 0.18 ? T.ROUGH : T.BUILDING;   // parks, rubble, blocks
+          for (let y = y0; y <= Math.min(H - 1, y1); y++) for (let x = x0; x <= Math.min(W - 1, x1); x++) terr[y * W + x] = t;
+        }
+        for (let x = 0; x < W; x++) { const y = 40 + Math.round(4 * Math.sin(x / 17)); for (let k = 0; k < 3; k++) if (![60, 132, 200].some(bx => Math.abs(x - bx) < 3)) terr[(y + k) * W + x] = T.WATER; }
+        clearYard(terr, W, m.cp, 5);
+        return terr;
+      },
+    },
+    islands: {
+      id: 'islands', name: 'Islands', kind: 'Archipelago', w: 240, h: 150, seed: 1571,
+      blurb: 'A main island and its neighbours, joined by shallows. Swimmers land anywhere.',
+      cp: { x: 118, y: 78 }, own: { r: 40 },
+      spawns: [
+        { name: 'North isle', type: 'sea', x0: 90, x1: 160, y0: 0, y1: 40 },
+        { name: 'East isle', type: 'sea', x0: 170, x1: 239, y0: 40, y1: 120 },
+        { name: 'South isle', type: 'sea', x0: 80, x1: 160, y0: 115, y1: 149 },
+        { name: 'West isle', type: 'sea', x0: 0, x1: 70, y0: 40, y1: 120 },
+      ],
+      build(m) {
+        const W = m.w, H = m.h, terr = new Uint8Array(W * H);
+        const n1 = noise(m.seed, 16, 10);
+        const isles = [[118, 78, 30, 22], [124, 22, 22, 13], [205, 80, 20, 20], [118, 132, 24, 12], [36, 80, 22, 24], [190, 25, 10, 8], [40, 25, 11, 9], [205, 135, 9, 7]];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const w = (n1(x / W, y / H) - 0.5) * 0.5;
+          terr[y * W + x] = isles.some(([cx, cy, rx, ry]) => Math.hypot((x - cx) / rx, (y - cy) / ry) < 1 + w) ? T.GRASS : T.WATER;
+        }
+        const links = [[118, 78, 124, 22], [118, 78, 205, 80], [118, 78, 118, 132], [118, 78, 36, 80]];
+        for (const [ax, ay, bx, by] of links) {
+          const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+          for (let s = 0; s <= n; s++) { const x = Math.round(ax + (bx - ax) * s / n), y = Math.round(ay + (by - ay) * s / n); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (y + dy) * W + x + dx; if (terr[i] === T.WATER) terr[i] = T.FORD; } }
+        }
+        const ds = distField(terr, W, H, i => terr[i] === T.WATER);
+        for (let i = 0; i < W * H; i++) if (terr[i] === T.GRASS) { if (ds[i] <= 2) terr[i] = T.SAND; else if (ds[i] > 6 && n1((i % W) / W, ((i / W) | 0) / H) > 0.62) terr[i] = T.ROUGH; }
+        clearYard(terr, W, m.cp, 5);
+        return terr;
+      },
+    },
+  };
+  for (const r of ROUTES) MAPS[r.id] = routeMap(r);
+  const MAP_IDS = ['route', 'normandy', 'kanto', 'alps', 'city', 'islands'];
+
+  // ---------- campaign: the road west ----------
+  // The dead came ashore on the Atlantic and they are walking west, all of them, toward something they call
+  // a utopia. Every town between the two oceans is in the way. Each stop is a line of choke points; clear one
+  // to open the next. Stars are for the civilians you kept alive.
+  const CAMPAIGN = {
+    name: 'The Road West',
+    story: 'The dead are walking west. Nobody knows what is calling them, only that every town between here and the Pacific is in the way.',
+    stops: [
+      { map: 'route', place: 'Virginia Beach, VA', size: 'Small', lon: -75.98, lat: 36.85, kind: 'Beachfront' },
+      { map: 'bigriver', place: 'Louisville, KY', size: 'Medium', lon: -85.76, lat: 38.25, kind: 'Bridge' },
+      { map: 'tworivers', place: 'St. Louis, MO', size: 'Medium', lon: -90.2, lat: 38.63, kind: 'City' },
+      { map: 'plains', place: 'Wichita, KS', size: 'Large', lon: -97.34, lat: 37.69, kind: 'Plains' },
+      { map: 'rio', place: 'Albuquerque, NM', size: 'Medium', lon: -106.65, lat: 35.1, kind: 'River' },
+      { map: 'pines', place: 'Flagstaff, AZ', size: 'Medium', lon: -111.65, lat: 35.2, kind: 'Mountains' },
+      { map: 'mojave', place: 'Barstow, CA', size: 'Small', lon: -117.0, lat: 34.9, kind: 'Desert' },
+      { map: 'lakeshore', place: 'Santa Monica, CA', size: 'Large', lon: -118.5, lat: 34.0, kind: 'Utopia' },
+    ],
+    // skills unlock by level: paratroops and the helicopter first, then fire bomb and airstrike, then the tank column and the gunboat
+    levels: [{ nights: 5, horde: 1, skills: ['drop', 'heli'] }, { nights: 7, horde: 1.2, skills: ['drop', 'heli', 'fire', 'strike'] }, { nights: 9, horde: 1.4, skills: SKILL_IDS }],   // nights = waves
+    modes: { normal: { name: 'Normal', horde: 1, gold: 700 }, hard: { name: 'Hard', horde: 1.3, gold: 650 }, nightmare: { name: 'Nightmare', horde: 1.6, gold: 600 } },
+    stars: [[3, 90], [2, 60], [1, 0]],   // by the share of civilians still alive at the end; any pass is one star
+  };
+  function saved(g) { return g.ownedTotal ? Math.round(100 * (g.ownedTotal - g.infectedCount) / g.ownedTotal) : 0; }
+  // how much of the line you held: lines still standing at the end of each night, out of all of them
+  function held(g) { const all = g.fronts.length * g.stats.nightsSurvived; return all ? Math.round(100 * g.stats.linesHeld / all) : saved(g); }
+  // pass or fail, and stars for the share of civilians you protected
+  function civsSaved(g) { return g.civTotal ? Math.round(100 * g.civs / g.civTotal) : 0; }
+  function stars(g) { if (!g.won) return 0; const s = civsSaved(g); for (const [n, min] of CAMPAIGN.stars) if (s >= min) return n; return 1; }
+  // progress is a plain object { [map]: { [level]: { [mode]: { stars, civs } } } }; the page keeps it for now,
+  // the server will own it (and anything it pays out) from Milestone 4
+  function record(progress, g) {
+    if (!g.won || !g.level) return progress;
+    const a = progress[g.map.id] || (progress[g.map.id] = {}), b = a[g.level] || (a[g.level] = {}), old = b[g.mode], st = stars(g), s = civsSaved(g);
+    if (!old || st > old.stars || (st === old.stars && s > old.civs)) b[g.mode] = { stars: st, civs: s };
+    return progress;
+  }
+  const cleared = (progress, map, level) => !!(progress[map] && progress[map][level] && Object.keys(progress[map][level]).length);
+  function stopOpen(progress, k) { return k === 0 || cleared(progress, CAMPAIGN.stops[k - 1].map, 1); }
+  function levelOpen(progress, k, level) { return stopOpen(progress, k) && (level === 1 || cleared(progress, CAMPAIGN.stops[k].map, level - 1)); }
+
+  // ---------- half-size maps ----------
+  const CONFIG = { scale: 2 };   // 2 = big maps at half size (default), 1 = full size
+  function halve(t, W, H) {
+    const w = W >> 1, h = H >> 1, out = new Uint8Array(w * h), n = new Uint8Array(10);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const q = [t[2 * y * W + 2 * x], t[2 * y * W + 2 * x + 1], t[(2 * y + 1) * W + 2 * x], t[(2 * y + 1) * W + 2 * x + 1]];
+      n.fill(0); for (const v of q) n[v]++;
+      let best = q[0]; for (const v of q) if (n[v] > n[best]) best = v;
+      out[y * w + x] = n[T.ROAD] ? T.ROAD : n[T.FORD] ? T.FORD : best;   // streets and shallows must not vanish
+    }
+    return out;
+  }
+  function halfMap(m) {
+    const h = v => v >> 1;
+    return Object.assign({}, m, {
+      w: m.w >> 1, h: m.h >> 1, cp: { x: h(m.cp.x), y: h(m.cp.y) },
+      own: { r: m.own.r ? Math.round(m.own.r / 2) : 0, sea: m.own.sea ? Math.ceil(m.own.sea / 2) : 0 },
+      spawns: m.spawns.map(sp => Object.assign({}, sp, { x0: h(sp.x0), x1: h(sp.x1), y0: h(sp.y0), y1: h(sp.y1) })),
+    });
+  }
+
+  // ---------- game ----------
+  function newFx() { return { fallen: [], built: [], shots: [], deaths: [], broken: [], spawns: [], blasts: [], spits: [], arrivals: [], civ: [], drops: [], unitDeaths: [] }; }
+  function createGame(opts) {
+    opts = opts || {};
+    let m = MAPS[opts.map] || MAPS.normandy;
+    let terr = m.build(m);
+    // the big hand-laid maps play at half size: same shape, half the walking, everything easier to see
+    if (m.w >= 200 && (opts.scale || CONFIG.scale) === 2) { terr = halve(terr, m.w, m.h); m = halfMap(m); }
+    const W = m.w, H = m.h, N = W * H;
+    for (let y = m.cp.y - 3; y <= m.cp.y + 3; y++) for (let x = m.cp.x - 3; x <= m.cp.x + 3; x++) if (!walk(terr[y * W + x]) && Math.hypot(x - m.cp.x, y - m.cp.y) <= 3.6) terr[y * W + x] = T.GRASS;
+    const seaDist = distField(terr, W, H, i => terr[i] === T.WATER);
+    const landDist = distField(terr, W, H, i => terr[i] !== T.WATER && terr[i] !== T.FORD);
+    const seed = (opts.seed >>> 0) || 1;
+    const lv = CAMPAIGN.levels[opts.level - 1], md = CAMPAIGN.modes[opts.mode] || CAMPAIGN.modes.normal;
+    const g = {
+      map: m, W, H, terr, seaDist, landDist,
+      seed, rand: rng(seed),
+      level: lv ? opts.level : 0, mode: opts.mode && CAMPAIGN.modes[opts.mode] ? opts.mode : 'normal', hordeMul: 1,
+      nights: opts.nights || (lv ? lv.nights : RULES.nights),
+      owned: new Uint8Array(N), infected: new Uint8Array(N),
+      sType: new Uint8Array(N), sHp: new Float32Array(N),
+      rail: new Uint8Array(N),
+      guns: [], turrets: [], depots: [], harbours: [], lines: [],
+      field: new Int32Array(N), swimField: new Int32Array(N), fieldDirty: true,
+      zn: 0, zx: new Float32Array(MAXZ), zy: new Float32Array(MAXZ), zhp: new Uint16Array(MAXZ), zmax: new Uint16Array(MAXZ),
+      zk: new Uint8Array(MAXZ), zsp: new Float32Array(MAXZ), zox: new Float32Array(MAXZ), zoy: new Float32Array(MAXZ),
+      zt: new Int32Array(MAXZ), zlit: new Float32Array(MAXZ), zaim: new Int32Array(MAXZ), zthink: new Float32Array(MAXZ), zin: new Uint8Array(MAXZ),
+      bucketW: Math.ceil(W / 4), bucketH: Math.ceil(H / 4),
+      phase: 'day', night: 1, phaseT: 0, phaseLen: RULES.dayMs(1), time: 0, tickAcc: 0,
+      gold: opts.gold != null ? opts.gold : lv ? md.gold : RULES.startGold,
+      cpHp: CP_HP, cpMax: CP_HP,
+      civs: m.civs || RULES.civs, civTotal: m.civs || RULES.civs, lostWhy: '',
+      troops: RULES.troopBase, troopCap: RULES.troopBase,
+      over: false, won: false,
+      stats: { kills: 0, built: 0, goldEarned: 0, nightsSurvived: 0, cleared: 0, dropped: 0, troopsLost: 0, upgrades: [] },
+      spawnPlan: [], plan: null,
+      fx: newFx(),
+      ownedTotal: 0, infectedCount: 0, lastIncome: 0, lastReclaim: 0,
+      mod: { turretRate: 1, turretRange: 0, turretAcc: 0, wallHp: 1, wallCost: 1, mortarSplash: 1, incomeAdd: 0, depotMul: 1, specialCd: 1, troopCap: 1, lightSlow: 1, troopDmg: 1, garrisonExtra: 0 },
+      units: [],
+      offer: null, special: { drop: 0, heli: 0, fire: 0, strike: 0, tank: 0, boat: 0, flare: 0 }, sites: [], flares: [], helis: [], fires: [], strikes: [], tanks: [], boats: [], shells: [], ships: [],
+    };
+    g.bucketHead = new Int32Array(g.bucketW * g.bucketH);
+    g.bucketNext = new Int32Array(MAXZ);
+    g.cpTiles = [];
+    const r = (CP_SIZE - 1) / 2;
+    for (let y = m.cp.y - r; y <= m.cp.y + r; y++) for (let x = m.cp.x - r; x <= m.cp.x + r; x++) { const i = y * W + x; g.sType[i] = S.CP; g.cpTiles.push(i); }
+    computeField(g);
+    // spawn edges: sea (waterline), map edge, or a tunnel area
+    g.beaches = m.spawns.map(sp => {
+      const tiles = [], swim = [];
+      for (let y = Math.max(0, sp.y0); y <= Math.min(H - 1, sp.y1); y++) for (let x = Math.max(0, sp.x0); x <= Math.min(W - 1, sp.x1); x++) {
+        const i = y * W + x;
+        if (!walk(terr[i]) || g.field[i] > 1e9) continue;
+        if (sp.type === 'sea' ? (seaDist[i] === 1 && terr[i] !== T.FORD) : sp.type === 'edge' ? (x === 0 || y === 0 || x === W - 1 || y === H - 1) : true) tiles.push(i);
+      }
+      if (sp.type === 'sea') {
+        const pad = 14;
+        for (let y = Math.max(0, sp.y0 - pad); y <= Math.min(H - 1, sp.y1 + pad); y++) for (let x = Math.max(0, sp.x0 - pad); x <= Math.min(W - 1, sp.x1 + pad); x++) {
+          const i = y * W + x; if (terr[i] === T.WATER && landDist[i] >= 4 && landDist[i] <= 10 && g.swimField[i] < 1e9) swim.push(i);
+        }
+      }
+      let sx = 0, sy = 0; for (const i of tiles) { sx += i % W; sy += (i / W) | 0; }
+      return { name: sp.name, type: sp.type, tiles, swim: swim.length ? swim : tiles, x: tiles.length ? sx / tiles.length : 0, y: tiles.length ? sy / tiles.length : 0 };
+    }).filter(b => b.tiles.length);
+    // your sector
+    const spawnSet = new Uint8Array(N);
+    for (const b of g.beaches) for (const i of b.tiles) spawnSet[i] = 1;
+    const fromSpawn = distField(terr, W, H, i => spawnSet[i] === 1);
+    const fromCp = stepDist(g);
+    for (let i = 0; i < N; i++) {
+      if (!walk(terr[i]) || terr[i] === T.FORD || (fromCp[i] < 0 && !m.route)) continue;   // on a route even a pocket the road cannot reach is yours
+      if (m.own.sea && seaDist[i] < m.own.sea) continue;
+      if (m.own.r && fromCp[i] > m.own.r) continue;
+      if (!m.route && fromSpawn[i] >= 0 && fromSpawn[i] < 6) continue;   // on a route all the land is yours from the start, beach included
+      g.owned[i] = 1; g.ownedTotal++;
+    }
+    if (lv) g.hordeMul = lv.horde * md.horde * (m.horde || 1);
+    g.fronts = (m.fronts || []).map(f => Object.assign({ held: true, past: 0 }, f));
+    const town = g.fronts.find(f => f.type === 'town'); g.townX = town ? town.x : -1;   // past here (or near the CP) they are in the town
+    // the Command Post garrison shoots back: rifles, short reach, so stragglers that reach it die instead of chewing on it for minutes
+    g.cpGun = { tile: m.cp.y * W + m.cp.x, x: m.cp.x + 0.5, y: m.cp.y + 0.5, cd: 0, type: S.GARRISON, ang: 0, cp: true };
+    g.stats.linesHeld = 0; g.lastHeld = 0;
+    g.skills = lv ? lv.skills.slice() : SKILL_IDS.slice();   // skirmish maps have them all
+    planNight(g);
+    return g;
+  }
+
+  function stepDist(g) {
+    // walking steps from the Command Post (ignores structures)
+    const { W, H, terr } = g, d = new Int32Array(W * H).fill(-1), q = new Int32Array(W * H);
+    let qh = 0, qt = 0;
+    for (const i of g.cpTiles) { d[i] = 0; q[qt++] = i; }
+    while (qh < qt) {
+      const i = q[qh++], x = i % W;
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && d[j] < 0 && walk(terr[j])) { d[j] = d[i] + 1; q[qt++] = j; }
+    }
+    return d;
+  }
+
+  function nightLen(g) { return RULES.nightMs(g.night) * ((g.map.night && g.map.night.scale) || 1); }
+  function spawnWindow(g) { return nightLen(g) * ((g.map.night && g.map.night.spawn) || RULES.spawnShare); }
+  function idx(g, x, y) { return y * g.W + x; }
+  function walkable(g, i) { return walk(g.terr[i]); }
+
+  // Dijkstra from the Command Post. Structures cost extra, so hordes route round walls when they can
+  // and chew through them when they can't. Swimmers get their own field with the sea open.
+  function dijkstra(g, field, swim) {
+    const { W, H, terr, sType } = g, N = W * H;
+    field.fill(2147483647);
+    let hd = new Float64Array(4096), ht = new Int32Array(4096), hn = 0;
+    const push = (d, t) => {
+      if (hn === hd.length) { const a = new Float64Array(hn * 2), b = new Int32Array(hn * 2); a.set(hd); b.set(ht); hd = a; ht = b; }
+      let k = hn++;
+      while (k > 0) { const p = (k - 1) >> 1; if (hd[p] <= d) break; hd[k] = hd[p]; ht[k] = ht[p]; k = p; }
+      hd[k] = d; ht[k] = t;
+    };
+    for (const i of g.cpTiles) { field[i] = 0; push(0, i); }
+    while (hn) {
+      const d = hd[0], i = ht[0], ld = hd[--hn], lt = ht[hn];
+      let k = 0;
+      for (;;) { let c = 2 * k + 1; if (c >= hn) break; if (c + 1 < hn && hd[c + 1] < hd[c]) c++; if (hd[c] >= ld) break; hd[k] = hd[c]; ht[k] = ht[c]; k = c; }
+      hd[k] = ld; ht[k] = lt;
+      if (d > field[i]) continue;
+      const x = i % W;
+      for (let n = 0; n < 4; n++) {
+        const j = n === 0 ? (x > 0 ? i - 1 : -1) : n === 1 ? (x < W - 1 ? i + 1 : -1) : n === 2 ? i - W : i + W;
+        if (j < 0 || j >= N || sType[j] === S.CP) continue;
+        const c = terr[j] === T.WATER ? (swim ? SWIM_COST : 0) : T_COST[terr[j]];
+        if (!c) continue;
+        const nd = d + c + (sType[j] ? BLOCK_COST : 0);
+        if (nd < field[j]) { field[j] = nd; push(nd, j); }
+      }
+    }
+  }
+  function computeField(g) { dijkstra(g, g.field, false); dijkstra(g, g.swimField, true); g.fieldDirty = false; }
+
+  // ---------- night plan ----------
+  function planNight(g) {
+    const n = g.night, total = Math.round(RULES.horde(n) * g.hordeMul), k = Math.min(RULES.beaches(n), g.beaches.length);
+    const order = g.beaches.map((b, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(g.rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const active = order.slice(0, k).sort((a, b) => a - b);
+    const weights = active.map(() => 0.6 + g.rand() * 0.8), ws = weights.reduce((a, b) => a + b, 0);
+    let left = total;
+    const counts = active.map((b, i) => { const c = i === active.length - 1 ? left : Math.round(total * weights[i] / ws); left -= c; return c; });
+    const mix = RULES.mix(n), plan = [], windowMs = spawnWindow(g);
+    const kinds = { walker: 0, runner: 0, brute: 0, swimmer: 0, spitter: 0, boss: 0 };
+    active.forEach((b, i) => {
+      let c = counts[i];
+      while (c > 0) {
+        const size = Math.min(c, 5 + Math.floor(g.rand() * 11)), at = Math.floor(g.rand() * windowMs);
+        // each clump is one kind, so it comes ashore together
+        const roll = g.rand(); let kind = Z.WALKER, acc = 0;
+        for (const name in mix) { acc += mix[name]; if (roll < acc) { kind = Z[name.toUpperCase()]; break; } }
+        if (kind === Z.BRUTE) { // a brute or two, escorted by walkers
+          const nb = Math.min(c, 1 + (g.rand() < 0.3 ? 1 : 0));
+          plan.push({ at, beach: b, size: nb, kind: Z.BRUTE }); kinds.brute += nb; c -= nb;
+          const nw = Math.min(c, size); if (nw > 0) { plan.push({ at, beach: b, size: nw, kind: Z.WALKER }); kinds.walker += nw; c -= nw; }
+          continue;
+        }
+        plan.push({ at, beach: b, size, kind }); kinds[KINDS[kind].id] += size; c -= size;
+      }
+      if (n === g.nights && (i % 2 === 0 || active.length === 1)) { plan.push({ at: Math.floor(windowMs * 0.6), beach: b, size: 1, kind: Z.BOSS }); kinds.boss++; }   // last wave: a boss on every other beach
+    });
+    plan.sort((a, b) => a.at - b.at);
+    const per = b => plan.filter(p => p.beach === b).reduce((a, p) => a + p.size, 0);
+    g.plan = { night: n, total: plan.reduce((a, p) => a + p.size, 0), kinds, beaches: active.map(b => ({ beach: b, name: g.beaches[b].name, type: g.beaches[b].type, count: per(b), x: g.beaches[b].x, y: g.beaches[b].y })) };
+    g.spawnPlan = plan;
+  }
+
+  function spawnClump(g, beachIdx, size, kind) {
+    const b = g.beaches[beachIdx], hp = Math.max(1, Math.round(RULES.walkerHp(g.night) * KINDS[kind].hp));
+    const pool = kind === Z.SWIMMER ? b.swim : b.tiles;
+    const center = pool[Math.floor(g.rand() * pool.length)];
+    const cx = center % g.W, cy = (center / g.W) | 0;
+    let made = 0;
+    for (let k = 0; k < size && g.zn < MAXZ; k++) {
+      let t = center;
+      for (let tries = 0; tries < 6; tries++) {
+        const c = pool[Math.floor(g.rand() * pool.length)];
+        if (Math.abs(c % g.W - cx) + Math.abs(((c / g.W) | 0) - cy) <= 6) { t = c; break; }
+      }
+      addZombie(g, (t % g.W) + 0.5 + (g.rand() - 0.5) * 0.6, ((t / g.W) | 0) + 0.5 + (g.rand() - 0.5) * 0.6, hp, kind);
+      made++;
+    }
+    g.fx.spawns.push({ x: cx + 0.5, y: cy + 0.5, n: made, kind });
+    return made;
+  }
+
+  function addZombie(g, x, y, hp, kind) {
+    if (g.zn >= MAXZ) return -1;
+    kind = kind || 0;
+    const k = g.zn++;
+    g.zx[k] = x; g.zy[k] = y; g.zhp[k] = hp; g.zmax[k] = hp; g.zk[k] = kind;
+    g.zsp[k] = RULES.walkerSpeed * (g.map.zspeed || 1) * KINDS[kind].speed * (0.85 + g.rand() * 0.3);
+    const spread = kind === Z.BOSS ? 0 : 0.7;
+    g.zox[k] = (g.rand() - 0.5) * spread; g.zoy[k] = (g.rand() - 0.5) * spread;
+    g.zt[k] = (y | 0) * g.W + (x | 0); g.zlit[k] = 0; g.zaim[k] = -1; g.zthink[k] = g.rand() * 0.5; g.zin[k] = 0;
+    return k;
+  }
+  function removeZombie(g, k) {
+    const l = --g.zn;
+    if (k !== l) {
+      g.zx[k] = g.zx[l]; g.zy[k] = g.zy[l]; g.zhp[k] = g.zhp[l]; g.zmax[k] = g.zmax[l]; g.zk[k] = g.zk[l]; g.zsp[k] = g.zsp[l];
+      g.zox[k] = g.zox[l]; g.zoy[k] = g.zoy[l]; g.zt[k] = g.zt[l]; g.zlit[k] = g.zlit[l]; g.zaim[k] = g.zaim[l]; g.zthink[k] = g.zthink[l]; g.zin[k] = g.zin[l];
+    }
+  }
+
+  // ---------- building ----------
+  function costOf(g, type) { const b = BUILD[type]; return (type === 'wall' || type === 'gate') ? Math.max(1, Math.round(b.cost * g.mod.wallCost)) : b.cost; }
+  function coastal(g, i) { const x = i % g.W; for (const j of [x > 0 ? i - 1 : -1, x < g.W - 1 ? i + 1 : -1, i - g.W, i + g.W]) if (j >= 0 && j < g.terr.length && g.terr[j] === T.WATER) return true; return false; }
+  function canBuild(g, type, i) {
+    const b = BUILD[type]; if (!b) return 'unknown';
+    if (b.off && g.map.route) return 'unknown';   // walls and the rest of the old kit are off the route
+    if (g.over) return 'over';
+    if (i < 0 || i >= g.W * g.H) return 'off map';
+    if (g.map.route && !walkable(g, i)) return 'terrain';   // say why: it is rock, water, woods or a rooftop, not someone else's land
+    if (!g.owned[i]) return 'not your land';
+    if (g.infected[i] && !g.map.route) return 'infected';     // on a route you can build anywhere, even on land the dead have taken
+    if (g.sType[i]) return 'occupied';
+    if (!walkable(g, i)) return 'terrain';
+    if (g.rail[i] && type !== 'gate') return 'rail';
+    if (b.coastal && !coastal(g, i)) return 'coast';
+    if (zombieOn(g, i)) return 'zombie there';
+    if (g.gold < costOf(g, type)) return 'gold';
+    return '';
+  }
+  function zombieOn(g, i) { for (let k = 0; k < g.zn; k++) if (g.zt[k] === i) return true; return false; }
+  function maxHp(g, type, i) { const b = BUILD[type]; const hp = (type === 'wall' || type === 'gate') ? b.hp * g.mod.wallHp : b.hp; return i != null && g.terr[i] === T.DUGOUT ? hp / COVER : hp; }
+  function build(g, type, i) {
+    const why = canBuild(g, type, i);
+    if (why) return { ok: false, why };
+    const b = BUILD[type];
+    g.gold -= costOf(g, type); g.sType[i] = b.id; g.sHp[i] = maxHp(g, type, i); g.stats.built++;
+    const x = (i % g.W) + 0.5, y = ((i / g.W) | 0) + 0.5;
+    // on taken ground the crew works under fire: it goes up slowly, at half strength, and guns stay silent until it is done
+    const site = g.infected[i] ? { tile: i, x, y, id: b.id, t: RULES.buildMsTaken, dur: RULES.buildMsTaken, hp: g.sHp[i] } : null;
+    if (site) { g.sites.push(site); g.sHp[i] = site.hp / 2; }
+    const slow = site ? { slow: site.dur } : {};
+    if (GUNS[b.id]) { const gun = { tile: i, x, y, cd: 0, type: b.id, ang: -Math.PI / 2, site, lvl: 1 }; g.guns.push(gun); if (b.id === S.TURRET) g.turrets.push(gun); }
+    if (b.id === S.BARRACKS) g.troopCap = troopCap(g);
+    if (b.id === S.HARBOUR) g.harbours.push({ tile: i, x, y, t: 0 });
+    g.fieldDirty = true;
+    if (b.id === S.DEPOT) { const d = { tile: i, x, y, line: null }; g.depots.push(d); layRail(g, d); return Object.assign({ ok: true, linked: !!d.line }, slow); }
+    return Object.assign({ ok: true }, slow);
+  }
+  function troopCap(g) { let n = 0; for (let i = 0; i < g.sType.length; i++) if (g.sType[i] === S.BARRACKS) n++; return Math.round((RULES.troopBase + BUILD.barracks.troops * n) * g.mod.troopCap); }
+
+  // ---------- rail: right-angle lines from a depot to the CP, or onto rail already laid ----------
+  function lTiles(W, a, b, hFirst) {
+    const out = [], x1 = b % W, y1 = (b / W) | 0; let x = a % W, y = (a / W) | 0;
+    out.push(y * W + x);
+    const sx = () => { while (x !== x1) { x += x1 > x ? 1 : -1; out.push(y * W + x); } };
+    const sy = () => { while (y !== y1) { y += y1 > y ? 1 : -1; out.push(y * W + x); } };
+    if (hFirst) { sx(); sy(); } else { sy(); sx(); }
+    return out;
+  }
+  function railOk(g, tiles) {
+    for (let k = 1; k < tiles.length - 1; k++) {
+      const i = tiles[k], s = g.sType[i];
+      if (!g.owned[i] || !walkable(g, i) || (g.infected[i] && !g.map.route)) return false;
+      if (s && s !== S.GATE) return false;
+    }
+    return true;
+  }
+  function layRail(g, d) {
+    const W = g.W, man = t => Math.abs(t % W - d.tile % W) + Math.abs(((t / W) | 0) - ((d.tile / W) | 0));
+    const targets = g.cpTiles.slice();
+    for (const L of g.lines) for (let k = 1; k < L.tiles.length - 1; k++) targets.push(L.tiles[k]);
+    targets.sort((p, q) => man(p) - man(q));
+    for (const t of targets.slice(0, 80)) {
+      if (man(t) > 90) break;
+      for (const h of [true, false]) {
+        const tiles = lTiles(W, d.tile, t, h);
+        if (!railOk(g, tiles)) continue;
+        const L = { depot: d.tile, tiles };
+        for (let k = 1; k < tiles.length; k++) if (g.sType[tiles[k]] !== S.CP) g.rail[tiles[k]] = 1;
+        d.line = L; g.lines.push(L); return true;
+      }
+    }
+    return false;
+  }
+  function relayRail(g) { g.rail.fill(0); for (const L of g.lines) for (let k = 1; k < L.tiles.length; k++) if (g.sType[L.tiles[k]] !== S.CP) g.rail[L.tiles[k]] = 1; }
+  function lineLinked(g, L) { for (let k = 1; k < L.tiles.length - 1; k++) if (g.infected[L.tiles[k]]) return false; return true; }
+  function depotLinked(g, d, seen) {
+    if (!d.line || !lineLinked(g, d.line)) return false;
+    const end = d.line.tiles[d.line.tiles.length - 1];
+    if (g.sType[end] === S.CP) return true;
+    seen = seen || new Set(); seen.add(d.tile);
+    for (const o of g.depots) if (o !== d && !seen.has(o.tile) && o.line && o.line.tiles.includes(end)) return depotLinked(g, o, seen);
+    return false;
+  }
+
+  // straight line of tiles from a to b, one axis at a time (drag-to-draw walls)
+  function lineTiles(W, a, b) {
+    let x0 = a % W, y0 = (a / W) | 0; const x1 = b % W, y1 = (b / W) | 0;
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy; const out = [];
+    for (;;) {
+      out.push(y0 * W + x0);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy && x0 !== x1) { err += dy; x0 += sx; }
+      else if (e2 <= dx) { err += dx; y0 += sy; }
+      else { err += dy; x0 += sx; }
+    }
+    return out;
+  }
+  function buildLine(g, a, b, type) {
+    type = type || 'wall';
+    let placed = 0, spent = 0;
+    for (const i of lineTiles(g.W, a, b)) {
+      if (g.sType[i]) continue;
+      const c = costOf(g, type), r = build(g, type, i);
+      if (r.ok) { placed++; spent += c; } else if (r.why === 'gold') break;
+    }
+    return { placed, spent };
+  }
+  function sell(g, i) {
+    const t = g.sType[i];
+    if (!t || t === S.CP || g.over) return { ok: false };
+    const type = BY_ID[t], back = Math.floor(costOf(g, type) * SELL_BACK * Math.min(1, g.sHp[i] / maxHp(g, type, i)));
+    destroy(g, i); g.gold += back;
+    return { ok: true, back };
+  }
+  function destroy(g, i) {
+    const t = g.sType[i];
+    if (GUNS[t]) { g.guns = g.guns.filter(x => x.tile !== i); g.turrets = g.turrets.filter(x => x.tile !== i); }
+    if (t === S.HARBOUR) g.harbours = g.harbours.filter(h => h.tile !== i);
+    g.sType[i] = 0; g.sHp[i] = 0; g.fieldDirty = true;
+    if (t === S.DEPOT) {
+      const d = g.depots.find(d => d.tile === i); g.depots = g.depots.filter(x => x !== d);
+      if (d && d.line) { g.lines = g.lines.filter(L => L !== d.line); relayRail(g); }
+    }
+    if (t === S.BARRACKS) { g.troopCap = troopCap(g); g.troops = Math.min(g.troops, g.troopCap); }
+  }
+
+  // ---------- troops: units on the ground ----------
+  function unitPass(g, i) { const t = g.terr[i]; return T_COST[t] > 0 && t !== T.WATER && !g.sType[i]; }
+  function spawnUnits(g, x, y, n, home) {
+    let made = 0;
+    for (let k = 0; k < n && g.units.length < RULES.unitMax; k++) {
+      let ux = x + (g.rand() - 0.5) * 2.4, uy = y + (g.rand() - 0.5) * 2.4;
+      if (ux < 0.2 || uy < 0.2 || ux >= g.W - 0.2 || uy >= g.H - 0.2 || !unitPass(g, (uy | 0) * g.W + (ux | 0))) { ux = x; uy = y; }
+      g.units.push({ x: ux, y: uy, hp: TROOP.hp, cd: g.rand() / TROOP.rate, ang: -Math.PI / 2, aim: -1, think: g.rand() * 0.4, tx: x, ty: y, home: home == null ? -1 : home, ox: (g.rand() - 0.5) * 1.6, oy: (g.rand() - 0.5) * 1.6 });
+      made++;
+    }
+    return made;
+  }
+  // paratroops: a squad lands where you tap, paid from the troop pool. They fight there, then go looking for the dead on their own
+  function drop(g, x, y, n) {
+    if (g.over) return { ok: false, why: 'over' };
+    if (!(x >= 0 && y >= 0 && x < g.W && y < g.H)) return { ok: false, why: 'off map' };
+    const i = (y | 0) * g.W + (x | 0);
+    if (!unitPass(g, i)) return { ok: false, why: 'terrain' };
+    n = Math.min(n || RULES.squad, Math.floor(g.troops));
+    if (n < 1) return { ok: false, why: 'troops' };
+    if (g.units.length >= RULES.unitMax) return { ok: false, why: 'full' };
+    const made = spawnUnits(g, x, y, n, -1);
+    g.troops -= made; g.stats.dropped += made;
+    g.fx.drops.push({ x, y, n: made });
+    return { ok: true, troops: made, mode: 'drop', tiles: 0 };
+  }
+  // the old Milestone 2 call: send troops to a tile. Now it drops a squad there
+  function clear(g, i, share) {
+    if (i < 0 || i >= g.W * g.H) return { ok: false, why: 'off map' };
+    return drop(g, (i % g.W) + 0.5, ((i / g.W) | 0) + 0.5, share >= 1 ? RULES.squad * 2 : RULES.squad);
+  }
+  function nearestAny(g, x, y) {
+    let best = -1, bd = 1e18;
+    for (let k = 0; k < g.zn; k++) { if (!g.zhp[k]) continue; const dx = g.zx[k] - x, dy = g.zy[k] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k; } }
+    return best;
+  }
+  function moveUnit(g, u, gx, gy, v) {
+    const dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy) || 1, st = Math.min(v, d);
+    const go = (nx, ny) => { if (nx < 0.2 || ny < 0.2 || nx >= g.W - 0.2 || ny >= g.H - 0.2) return false; if (!unitPass(g, (ny | 0) * g.W + (nx | 0))) return false; u.x = nx; u.y = ny; return true; };
+    if (go(u.x + dx / d * st, u.y + dy / d * st)) return true;
+    // blocked: slide round it, turning further each try
+    const a = Math.atan2(dy, dx);
+    for (const t of [0.8, -0.8, 1.6, -1.6, 2.4, -2.4]) if (go(u.x + Math.cos(a + t) * st, u.y + Math.sin(a + t) * st)) return true;
+    return go(u.x + (g.rand() - 0.5) * st * 2, u.y + (g.rand() - 0.5) * st * 2);   // nudge round a corner
+  }
+  function unitsTick(g, dt) {
+    // garrisons release a squad now and then, more per level, and keep a cap of their own alive
+    for (const gun of g.guns) {
+      if (gun.type !== S.GARRISON || (gun.site && gun.site.t > 0)) continue;
+      const lv = gun.lvl || 1;
+      if (gun.rel == null) gun.rel = 2000;
+      gun.rel -= dt * 1000;
+      if (gun.rel > 0) continue;
+      gun.rel = RULES.garrisonEvery;
+      let alive = 0; for (const u of g.units) if (u.home === gun.tile) alive++;
+      const n = Math.min(RULES.garrisonSquad(lv) + g.mod.garrisonExtra, RULES.garrisonHold(lv) + g.mod.garrisonExtra * 2 - alive);
+      if (n > 0 && spawnUnits(g, gun.x, gun.y, n, gun.tile)) g.fx.drops.push({ x: gun.x, y: gun.y, n, garrison: true });
+    }
+    if (!g.units.length) return;
+    const U = TROOP, W = g.W; let dead = false;
+    for (let j = g.units.length - 1; j >= 0; j--) {
+      const u = g.units[j];
+      // the dead bite whoever they walk into
+      if (g.zn) { let bites = 0; forNear(g, u.x, u.y, 1, k => { if (bites >= 3 || !g.zhp[k]) return; const dx = g.zx[k] - u.x, dy = g.zy[k] - u.y; if (dx * dx + dy * dy <= U.bite * U.bite) { bites++; u.hp -= KINDS[g.zk[k]].dps * dt * 0.6 * (g.terr[(u.y | 0) * g.W + (u.x | 0)] === T.DUGOUT ? COVER : 1); } }); }
+      if (u.hp <= 0) { g.units.splice(j, 1); g.stats.troopsLost++; g.fx.unitDeaths.push({ x: u.x, y: u.y }); continue; }
+      // pick a target: the nearest in sight, else the nearest anywhere (they go looking)
+      u.think -= dt;
+      if (u.aim >= g.zn || (u.aim >= 0 && !g.zhp[u.aim])) u.aim = -1;
+      if (u.think <= 0) { u.think = 0.4; u.aim = g.zn ? nearestIn(g, u.x, u.y, U.sight) : -1; if (u.aim < 0 && g.zn) u.aim = nearestAny(g, u.x, u.y); }
+      let gx = null, gy = null, hold = false;
+      if (u.aim >= 0) {
+        const k = u.aim, dx = g.zx[k] - u.x, dy = g.zy[k] - u.y, d = Math.hypot(dx, dy);
+        u.ang = Math.atan2(dy, dx);
+        if (d <= U.range) {
+          hold = true; u.cd -= dt;
+          while (u.cd <= 0 && g.zhp[k]) {
+            u.cd += 1 / U.rate;
+            const hit = g.rand() < U.acc;
+            g.fx.shots.push({ x1: u.x, y1: u.y, x2: g.zx[k] + (hit ? 0 : (g.rand() - 0.5) * 1.5), y2: g.zy[k] + (hit ? 0 : (g.rand() - 0.5) * 1.5), troop: true });
+            if (hit) { g.zhp[k] = Math.max(0, g.zhp[k] - U.dmg * g.mod.troopDmg); if (!g.zhp[k]) { dead = true; g.stats.kills++; g.gold += RULES.bounty; g.fx.deaths.push({ x: g.zx[k], y: g.zy[k], kind: g.zk[k] }); u.aim = -1; u.think = 0; } }
+          }
+          if (u.cd < 0) u.cd = 0;
+        } else { gx = g.zx[k] + u.ox; gy = g.zy[k] + u.oy; }
+      } else if (u.tx != null) {
+        const d = Math.hypot(u.tx - u.x, u.ty - u.y);
+        if (d < 0.6) u.tx = u.ty = null; else { gx = u.tx + u.ox * 0.5; gy = u.ty + u.oy * 0.5; }
+      }
+      if (!hold && gx != null) moveUnit(g, u, gx, gy, U.speed * dt);
+      // the ground they stand on is won back
+      const t = (u.y | 0) * W + (u.x | 0);
+      if (g.infected[t]) { g.infected[t] = 0; g.infectedCount--; g.stats.cleared++; }
+    }
+    if (dead) for (let k = g.zn - 1; k >= 0; k--) if (!g.zhp[k]) removeZombie(g, k);
+  }
+
+  // every placed unit has its own level, paid in gold from what passed waves earn. Three levels
+  const UP = {
+    [S.TURRET]: lv => `Turret L${lv}: fires ${Math.round(30 * (lv - 1))}% faster, reaches ${(0.75 * (lv - 1)).toFixed(2)} further`,
+    [S.MORTAR]: lv => `Mortar L${lv}: reloads ${Math.round(100 - 100 / (1 + 0.25 * (lv - 1)))}% faster, blasts ${Math.round(20 * (lv - 1))}% wider`,
+    [S.MLRS]: lv => `MLRS L${lv}: ${BUILD.mlrs.rockets + 2 * (lv - 1)} rockets a salvo`,
+    [S.GARRISON]: lv => `Garrison L${lv}: releases ${RULES.garrisonSquad(lv)} at a time, keeps ${RULES.garrisonHold(lv)} alive`,
+  };
+  function upgradeCost(g, i) { const gun = g.guns.find(x => x.tile === i); if (!gun) return -1; const lv = gun.lvl || 1; return lv >= RULES.upMax ? 0 : Math.round(BUILD[BY_ID[gun.type]].cost * RULES.upMul[lv - 1]); }
+  function upgradeText(g, i, lv) { const gun = g.guns.find(x => x.tile === i); return gun && UP[gun.type] ? UP[gun.type](lv || gun.lvl || 1) : ''; }
+  function upgrade(g, i) {
+    if (g.over) return { ok: false, why: 'over' };
+    const gun = g.guns.find(x => x.tile === i);
+    if (!gun) return { ok: false, why: 'nothing' };
+    if (gun.site && gun.site.t > 0) return { ok: false, why: 'building' };
+    const cost = upgradeCost(g, i);
+    if (cost === 0) return { ok: false, why: 'max' };
+    if (g.gold < cost) return { ok: false, why: 'gold' };
+    g.gold -= cost; gun.lvl++; g.sHp[i] += Math.round(BUILD[BY_ID[gun.type]].hp * 0.25); g.stats.upgraded = (g.stats.upgraded || 0) + 1;
+    return { ok: true, lvl: gun.lvl, cost };
+  }
+
+  function nearestWater(g, x, y, reach) {
+    let best = -1, bd = reach * reach;
+    for (let ty = Math.max(0, (y - reach) | 0); ty <= Math.min(g.H - 1, (y + reach) | 0); ty++) for (let tx = Math.max(0, (x - reach) | 0); tx <= Math.min(g.W - 1, (x + reach) | 0); tx++) {
+      const i = ty * g.W + tx; if (g.terr[i] !== T.WATER || g.landDist[i] < 2) continue;
+      const d = (tx + 0.5 - x) * (tx + 0.5 - x) + (ty + 0.5 - y) * (ty + 0.5 - y); if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function special(g, kind, x, y) {
+    const s = SPECIALS[kind]; if (!s || s.off || g.over) return { ok: false, why: 'unknown' };
+    if (!g.skills.includes(kind)) return { ok: false, why: 'locked' };
+    if (g.special[kind] > 0) return { ok: false, why: 'cooldown' };
+    if (s.cost && g.gold < s.cost) return { ok: false, why: 'gold' };
+    if (x < 0 || y < 0 || x >= g.W || y >= g.H) return { ok: false, why: 'off map' };
+    let r = { ok: true };
+    if (kind === 'drop') { r = drop(g, x, y, s.troops); if (!r.ok) return r; }
+    else if (kind === 'heli') { if (g.helis.length >= s.max) return { ok: false, why: 'full' }; g.helis.push({ x, y, t: s.dur, dur: s.dur, cd: 0, ang: 0 }); }
+    else if (kind === 'fire') g.fires.push({ x, y, t: s.dur, dur: s.dur, cd: 0 });
+    else if (kind === 'strike') g.strikes.push({ x, y, t: s.delay, dur: s.delay });
+    else if (kind === 'tank') {
+      const c = g.map.cp; let sx = c.x + 0.5, sy = c.y + 2.5, bd = 1e9;   // rolls out of the Command Post on the side facing the spot
+      for (const d of [[0, 2], [0, -2], [2, 0], [-2, 0], [2, 2], [-2, 2], [2, -2], [-2, -2], [0, 3], [0, -3], [3, 0], [-3, 0]]) { const tx = c.x + d[0], ty = c.y + d[1]; if (tx < 0 || ty < 0 || tx >= g.W || ty >= g.H || !unitPass(g, ty * g.W + tx)) continue; const dd = (tx - x) * (tx - x) + (ty - y) * (ty - y); if (dd < bd) { bd = dd; sx = tx + 0.5; sy = ty + 0.5; } }
+      g.tanks.push({ x: sx, y: sy, t: s.dur, dur: s.dur, hp: s.hp, cd: 0, mg: 0, ang: Math.atan2(y - sy, x - sx), tx: x, ty: y, aim: -1, think: 0 });
+    } else if (kind === 'boat') {
+      const i = nearestWater(g, x, y, s.reach); if (i < 0) return { ok: false, why: 'no water' };
+      g.boats.push({ x: (i % g.W) + 0.5, y: ((i / g.W) | 0) + 0.5, t: s.dur, dur: s.dur, cd: 0, ang: 0 });
+    }
+    if (s.cost) g.gold -= s.cost;
+    g.special[kind] = s.cd * g.mod.specialCd;
+    return r;
+  }
+
+  // ---------- simulation ----------
+  function step(g, ms) {
+    if (g.over) return;
+    g.tickAcc += ms;
+    let n = 0;
+    while (g.tickAcc >= TICK - 1e-6 && n < 240) { g.tickAcc -= TICK; tick(g); n++; if (g.over) break; }
+  }
+  function setPhase(g, p, len) { g.phase = p; g.phaseT = 0; g.phaseLen = len; }
+  // Send: bring the next wave now instead of waiting out the build gap
+  function nextWave(g) { if (g.over || g.phase !== 'day') return { ok: false }; advancePhase(g); return { ok: true }; }
+
+  function tick(g) {
+    const dt = TICK, s = dt / 1000;
+    g.time += dt; g.phaseT += dt;
+    if (g.fieldDirty) computeField(g);
+    if (g.phase === 'night') while (g.spawnPlan.length && g.spawnPlan[0].at <= g.phaseT) { const p = g.spawnPlan.shift(); spawnClump(g, p.beach, p.size, p.kind || 0); }
+    g.troops = Math.min(g.troopCap, g.troops + (g.phase === 'night' ? RULES.troopRegenNight : RULES.troopRegenDay) * s);
+    for (const k in g.special) if (g.special[k] > 0) g.special[k] = Math.max(0, g.special[k] - dt);
+    for (let f = g.flares.length - 1; f >= 0; f--) if ((g.flares[f].t -= dt) <= 0) g.flares.splice(f, 1);
+    ships(g, dt);
+    for (let k = g.sites.length - 1; k >= 0; k--) { const st = g.sites[k]; if (g.sType[st.tile] !== st.id) { st.t = 0; g.sites.splice(k, 1); continue; } st.t -= dt; if (st.t <= 0) { st.t = 0; g.sHp[st.tile] = Math.min(st.hp, g.sHp[st.tile] + st.hp / 2); g.sites.splice(k, 1); g.fx.built.push({ x: st.x, y: st.y, id: st.id }); } }
+    if (g.zn) {
+      rebuildBuckets(g);
+      lights(g, s);
+      moveZombies(g, s); if (g.over) return;
+      rebuildBuckets(g);
+      fireGuns(g, s);
+    }
+    shellsAndStrikes(g, dt);
+    if (g.zn) rebuildBuckets(g);
+    unitsTick(g, s); if (g.over) return;
+    if (g.helis.length || g.fires.length) powerups(g, dt);
+    if (g.tanks.length || g.boats.length) vehicles(g, s);
+    if (g.phase === 'night' && g.fronts.length && Math.round(g.time / TICK) % 15 === 0) watchFronts(g);
+    if (g.phase === 'night' && !g.zn && !g.spawnPlan.length && g.phaseT >= RULES.waveMinMs) g.phaseT = g.phaseLen;   // wave cleared
+    if (g.phaseT >= g.phaseLen - 0.5) advancePhase(g);
+  }
+
+  // a line has fallen once enough of them are past it at the same moment
+  function watchFronts(g) {
+    for (const f of g.fronts) {
+      let n = 0; for (let k = 0; k < g.zn; k++) if (g.zx[k] >= f.x + RULES.breachPast) n++;
+      f.past = n;
+      if (f.held && n >= RULES.breach) { f.held = false; g.fx.fallen.push({ name: f.name, x: f.x }); }
+    }
+  }
+  function advancePhase(g) {
+    if (g.phase === 'day') setPhase(g, 'dusk', RULES.duskMs);
+    else if (g.phase === 'dusk') setPhase(g, 'night', nightLen(g));
+    else if (g.phase === 'night') {
+      g.spawnPlan = [];   // if the wave ran out of time, whoever is still walking stays on the map
+      g.stats.nightsSurvived = g.night;
+      g.lastHeld = g.fronts.filter(f => f.held).length; g.stats.linesHeld += g.lastHeld;
+      if (g.night >= g.nights) { g.over = true; g.won = true; g.phase = 'won'; return; }
+      dawn(g);
+      setPhase(g, 'dawn', RULES.dawnMs);
+    } else if (g.phase === 'dawn') {
+      if (g.offer) pickUpgrade(g, g.offer[0].id);
+      g.night++; planNight(g);
+      setPhase(g, 'day', RULES.dayMs(g.night));
+    }
+  }
+
+  function dawn(g) {
+    const inf = [];
+    for (let i = 0; i < g.infected.length; i++) if (g.infected[i]) inf.push(i);
+    inf.sort((a, b) => g.field[a] - g.field[b]);
+    const back = inf.slice(0, RULES.reclaimPerDawn);
+    for (const i of back) g.infected[i] = 0;
+    g.infectedCount -= back.length; g.lastReclaim = back.length;
+    const inc = income(g) + g.lastHeld * RULES.lineBonus;
+    for (const f of g.fronts) { f.held = true; f.past = 0; }
+    g.gold += inc; g.lastIncome = inc; g.stats.goldEarned += inc;
+    g.cpHp = Math.min(g.cpMax, g.cpHp + g.cpMax * RULES.cpRepairShare);
+    const pool = UPGRADES.slice(), offer = [];
+    while (offer.length < 3 && pool.length) offer.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]);
+    g.offer = offer.map(u => ({ id: u.id, name: u.name, text: u.text }));
+  }
+  function pickUpgrade(g, id) {
+    if (!g.offer || !g.offer.some(o => o.id === id)) return { ok: false };
+    UPGRADES.find(u => u.id === id).apply(g.mod, g);
+    g.offer = null; g.stats.upgrades.push(id);
+    g.troopCap = troopCap(g);
+    if (g.phase === 'dawn') g.phaseT = Math.max(g.phaseT, g.phaseLen - 3000);  // a short beat, then day
+    return { ok: true };
+  }
+  function depotIncome(g) { let n = 0; for (const d of g.depots) n += BUILD.depot.gold * (depotLinked(g, d) ? 2 : 1); return Math.round(n * g.mod.depotMul); }
+  function income(g) { return RULES.incomeBase + Math.floor((g.ownedTotal - g.infectedCount) / RULES.incomePerTiles) + depotIncome(g) + g.mod.incomeAdd; }
+
+  // supply ships to harbours during the day, paid on arrival
+  function ships(g, dt) {
+    if (g.phase === 'day' || g.phase === 'dawn') for (const h of g.harbours) {
+      h.t += dt;
+      if (h.t >= BUILD.harbour.every) { h.t = 0; const path = seaPath(g, h.tile); if (path) g.ships.push({ harbour: h.tile, path, pos: 0, speed: 14 }); }
+    }
+    for (let k = g.ships.length - 1; k >= 0; k--) {
+      const sh = g.ships[k]; sh.pos += sh.speed * dt / 1000;
+      if (sh.pos >= sh.path.length - 1) {
+        g.ships.splice(k, 1);
+        if (g.sType[sh.harbour] === S.HARBOUR) { const pay = BUILD.harbour.pay; g.gold += pay; g.stats.goldEarned += pay; g.fx.arrivals.push({ x: (sh.harbour % g.W) + 0.5, y: ((sh.harbour / g.W) | 0) + 0.5, gold: pay }); }
+      }
+    }
+  }
+  function seaPath(g, tile) {
+    g.seaPaths = g.seaPaths || new Map();
+    if (g.seaPaths.has(tile)) return g.seaPaths.get(tile);
+    const { W, H, terr } = g, prev = new Int32Array(W * H).fill(-2), q = [];
+    const x0 = tile % W;
+    for (const j of [x0 > 0 ? tile - 1 : -1, x0 < W - 1 ? tile + 1 : -1, tile - W, tile + W]) if (j >= 0 && j < W * H && terr[j] === T.WATER) { prev[j] = -1; q.push(j); }
+    let end = -1;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % W, y = (i / W) | 0;
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) { end = i; break; }
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && prev[j] === -2 && terr[j] === T.WATER) { prev[j] = i; q.push(j); }
+    }
+    let path = null;
+    if (end >= 0) { path = []; for (let i = end; i >= 0; i = prev[i]) path.push([(i % W) + 0.5, ((i / W) | 0) + 0.5]); path.push([(tile % W) + 0.5, ((tile / W) | 0) + 0.5]); }
+    g.seaPaths.set(tile, path); return path;
+  }
+
+  const DX = [-1, 1, 0, 0, -1, 1, -1, 1], DY = [0, 0, -1, 1, -1, -1, 1, 1];
+  function passable(t, swim) { return T_COST[t] > 0 || (swim && t === T.WATER); }
+  function moveZombies(g, dt) {
+    const { W, H, terr, sType, zx, zy, zt, zk } = g;
+    let cpDmg = 0;
+    const fr = SPECIALS.flare.radius * SPECIALS.flare.radius;
+    for (let k = 0; k < g.zn; k++) {
+      const K = KINDS[zk[k]], swim = K.swim, field = swim ? g.swimField : g.field;
+      const x = zx[k], y = zy[k], tx = x | 0, ty = y | 0, i = ty * W + tx;
+      if (!g.zin[k] && inTown(g, x, y)) { g.zin[k] = 1; if (g.civs > 0) { g.civs--; g.fx.civ.push({ x, y, left: g.civs }); } }   // in the town: a civilian lost
+      // spitters stop and spit at anything of yours in range
+      if (K.range) {
+        g.zthink[k] -= dt;
+        if (g.zthink[k] <= 0) { g.zthink[k] = 0.5; g.zaim[k] = findTarget(g, tx, ty, K.range); }
+        const a = g.zaim[k];
+        if (a >= 0 && sType[a]) {
+          const dmg = K.dps * dt;
+          if (sType[a] === S.CP) cpDmg += dmg; else hurt(g, a, dmg);
+          if (g.rand() < dt * 1.2) g.fx.spits.push({ x1: x, y1: y, x2: (a % W) + 0.5, y2: ((a / W) | 0) + 0.5 });
+          continue;
+        }
+      }
+      let best = -1, bd = field[i];
+      for (let d = 0; d < 8; d++) {
+        const nx = tx + DX[d], ny = ty + DY[d];
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const j = ny * W + nx;
+        if (d >= 4) {
+          const a = ty * W + nx, b = ny * W + tx;
+          if (!passable(terr[a], swim) || !passable(terr[b], swim) || sType[a] || sType[b] || sType[j]) continue;
+        }
+        const fd = sType[j] === S.CP ? -1 : field[j];
+        if (fd < bd) { bd = fd; best = j; }
+      }
+      if (best < 0) continue;
+      if (sType[best]) {
+        const dmg = K.dps * dt;
+        if (sType[best] === S.CP) cpDmg += dmg; else hurt(g, best, dmg);
+        continue;
+      }
+      const gx = (best % W) + 0.5 + g.zox[k], gy = ((best / W) | 0) + 0.5 + g.zoy[k];
+      const ddx = gx - x, ddy = gy - y, dist = Math.hypot(ddx, ddy) || 1;
+      let f = terr[i] === T.WATER ? SWIM_SPEED : T_SPEED[terr[i]];
+      if (g.zlit[k] > 0) f *= 1 - Math.min(0.8, BUILD.light.slow * g.mod.lightSlow);
+      for (const fl of g.flares) if ((x - fl.x) * (x - fl.x) + (y - fl.y) * (y - fl.y) < fr) { f *= 1 - SPECIALS.flare.slow; break; }
+      const v = g.zsp[k] * f * dt;
+      let nx = x + ddx / dist * Math.min(v, dist), ny = y + ddy / dist * Math.min(v, dist);
+      const ni = (ny | 0) * W + (nx | 0);
+      if (ni !== i && ni !== best && (!passable(terr[ni], swim) || sType[ni])) { nx = x + ddx / dist * Math.min(v, dist) * 0.3; ny = y + ddy / dist * Math.min(v, dist) * 0.3; if (((ny | 0) * W + (nx | 0)) !== i) { nx = x; ny = y; } }
+      zx[k] = nx; zy[k] = ny;
+      const t2 = (ny | 0) * W + (nx | 0);
+      if (t2 !== zt[k]) { zt[k] = t2; if (g.owned[t2] && !g.infected[t2]) { g.infected[t2] = 1; g.infectedCount++; } }
+    }
+    if (cpDmg) { g.cpHp -= cpDmg; if (g.cpHp <= 0) { g.cpHp = 0; g.over = true; g.won = false; g.phase = 'lost'; g.lostWhy = 'cp'; } }
+    if (g.civs <= 0 && !g.over) { g.over = true; g.won = false; g.phase = 'lost'; g.lostWhy = 'civs'; }
+  }
+  function inTown(g, x, y) { return g.townX >= 0 ? x >= g.townX : Math.hypot(x - g.map.cp.x - 0.5, y - g.map.cp.y - 0.5) <= RULES.civZone; }
+  function hurt(g, i, dmg) {
+    g.sHp[i] -= dmg;
+    if (g.sHp[i] <= 0) { g.fx.broken.push({ x: (i % g.W) + 0.5, y: ((i / g.W) | 0) + 0.5, t: g.sType[i] }); destroy(g, i); }
+  }
+  function findTarget(g, tx, ty, r) {
+    let best = -1, bd = 1e9;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= g.W || y >= g.H) continue;
+      const i = y * g.W + x, s = g.sType[i]; if (!s) continue;
+      const d2 = dx * dx + dy * dy; if (d2 > r * r) continue;
+      const sc = d2 - (GUNS[s] ? 50 : 0);  // guns first
+      if (sc < bd) { bd = sc; best = i; }
+    }
+    return best;
+  }
+
+  function rebuildBuckets(g) {
+    const { bucketHead, bucketNext, bucketW } = g;
+    bucketHead.fill(-1);
+    for (let k = 0; k < g.zn; k++) { const b = ((g.zy[k] / 4) | 0) * bucketW + ((g.zx[k] / 4) | 0); bucketNext[k] = bucketHead[b]; bucketHead[b] = k; }
+  }
+  function forNear(g, x, y, r, fn) {
+    const { bucketHead, bucketNext, bucketW, bucketH } = g;
+    const b0x = Math.max(0, ((x - r) / 4) | 0), b1x = Math.min(bucketW - 1, ((x + r) / 4) | 0);
+    const b0y = Math.max(0, ((y - r) / 4) | 0), b1y = Math.min(bucketH - 1, ((y + r) / 4) | 0);
+    for (let by = b0y; by <= b1y; by++) for (let bx = b0x; bx <= b1x; bx++) for (let k = bucketHead[by * bucketW + bx]; k >= 0; k = bucketNext[k]) fn(k);
+  }
+  // MG target: nearest, but brutes and bosses draw fire
+  function nearestIn(g, x, y, r) {
+    let best = -1, bs = 1e9; const r2 = r * r;
+    forNear(g, x, y, r, k => {
+      if (!g.zhp[k]) return;
+      const dx = g.zx[k] - x, dy = g.zy[k] - y, d = dx * dx + dy * dy; if (d > r2) return;
+      const sc = d * (KINDS[g.zk[k]].bait ? 0.1 : 1);
+      if (sc < bs) { bs = sc; best = k; }
+    });
+    return best;
+  }
+
+  function lights(g, dt) {
+    const L = BUILD.light;
+    for (let k = 0; k < g.zn; k++) if (g.zlit[k] > 0) g.zlit[k] -= dt;
+    for (const gun of g.guns) {
+      if (gun.type !== S.LIGHT || (gun.site && gun.site.t > 0)) continue;
+      let best = -1, bd = L.range * L.range;
+      forNear(g, gun.x, gun.y, L.range, k => { const dx = g.zx[k] - gun.x, dy = g.zy[k] - gun.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k; } });
+      if (best >= 0) {
+        let d = Math.atan2(g.zy[best] - gun.y, g.zx[best] - gun.x) - gun.ang; d = Math.atan2(Math.sin(d), Math.cos(d));
+        gun.ang += Math.max(-L.turn * dt, Math.min(L.turn * dt, d));
+      } else gun.ang += 0.25 * dt;
+      forNear(g, gun.x, gun.y, L.range, k => {
+        const dx = g.zx[k] - gun.x, dy = g.zy[k] - gun.y; if (dx * dx + dy * dy > L.range * L.range) return;
+        let a = Math.atan2(dy, dx) - gun.ang; a = Math.atan2(Math.sin(a), Math.cos(a));
+        if (Math.abs(a) <= L.cone) g.zlit[k] = 0.25;
+      });
+    }
+  }
+
+  function fireGuns(g, dt) {
+    const mb = BUILD.mortar, gb = BUILD.garrison;
+    let dead = false;
+    for (const t of g.cpGun ? [g.cpGun, ...g.guns] : g.guns) {
+      if (t.site && t.site.t > 0) continue;   // still going up
+      if (t.type === S.TURRET || t.type === S.GARRISON) {
+        // turrets take the dawn upgrades; a garrison is plain rifles
+        const mg = t.type === S.TURRET, tb = mg ? BUILD.turret : gb, lv = t.lvl || 1, gap = 1 / (tb.rate * (mg ? g.mod.turretRate * (1 + 0.3 * (lv - 1)) : 1 + 0.15 * (lv - 1))), range = tb.range + (mg ? g.mod.turretRange + 0.75 * (lv - 1) : 0);
+        t.cd -= dt;
+        while (t.cd <= 0) {
+          const k = nearestIn(g, t.x, t.y, range);
+          if (k < 0) { t.cd = 0; break; }
+          t.cd += gap;
+          t.ang = Math.atan2(g.zy[k] - t.y, g.zx[k] - t.x);
+          const hit = g.rand() < Math.min(0.98, tb.acc + (mg ? g.mod.turretAcc : 0) + (g.zlit[k] > 0 ? BUILD.light.acc : 0));
+          g.fx.shots.push({ x1: t.x, y1: t.y, x2: g.zx[k] + (hit ? 0 : (g.rand() - 0.5) * 1.5), y2: g.zy[k] + (hit ? 0 : (g.rand() - 0.5) * 1.5) });
+          if (hit) { g.zhp[k] = Math.max(0, g.zhp[k] - tb.dmg); if (!g.zhp[k]) { dead = true; g.stats.kills++; g.gold += RULES.bounty; g.fx.deaths.push({ x: g.zx[k], y: g.zy[k], kind: g.zk[k] }); } }
+        }
+      } else if (t.type === S.MORTAR || t.type === S.MLRS) {
+        t.cd -= dt; if (t.cd > 0) continue;
+        const B = t.type === S.MLRS ? BUILD.mlrs : mb, bestK = thickest(g, t.x, t.y, B.range, B.min);
+        if (bestK < 0) { t.cd = 0; continue; }
+        const lv = t.lvl || 1;
+        t.cd = t.type === S.MORTAR ? B.reload / (1 + 0.25 * (lv - 1)) : B.reload; t.ang = Math.atan2(g.zy[bestK] - t.y, g.zx[bestK] - t.x);
+        if (t.type === S.MORTAR) g.shells.push({ x1: t.x, y1: t.y, x: g.zx[bestK], y: g.zy[bestK], t: B.flight * 1000, dur: B.flight * 1000, kind: 'mortar', mul: 1 + 0.2 * (lv - 1) });
+        else for (let r = 0; r < B.rockets + 2 * (lv - 1); r++) { const fl = B.flight * 1000 + r * 140; g.shells.push({ x1: t.x, y1: t.y, x: g.zx[bestK] + (g.rand() - 0.5) * 2 * B.scatter, y: g.zy[bestK] + (g.rand() - 0.5) * 2 * B.scatter, t: fl, dur: fl, kind: 'mlrs' }); }
+      }
+    }
+    if (dead) for (let k = g.zn - 1; k >= 0; k--) if (!g.zhp[k]) removeZombie(g, k);
+  }
+
+  // aim at the thickest crowd in range (and past the minimum)
+  function thickest(g, x, y, r, min) {
+    const { bucketHead, bucketNext, bucketW, bucketH } = g;
+    const b0x = Math.max(0, ((x - r) / 4) | 0), b1x = Math.min(bucketW - 1, ((x + r) / 4) | 0), b0y = Math.max(0, ((y - r) / 4) | 0), b1y = Math.min(bucketH - 1, ((y + r) / 4) | 0);
+    let bestK = -1, bestN = 0;
+    for (let by = b0y; by <= b1y; by++) for (let bx = b0x; bx <= b1x; bx++) {
+      let n = 0, first = -1;
+      for (let k = bucketHead[by * bucketW + bx]; k >= 0; k = bucketNext[k]) {
+        const dx = g.zx[k] - x, dy = g.zy[k] - y, d = dx * dx + dy * dy;
+        if (d > r * r || d < min * min || !g.zhp[k]) continue;
+        n++; if (first < 0) first = k;
+      }
+      if (n > bestN) { bestN = n; bestK = first; }
+    }
+    return bestK;
+  }
+  function blast(g, x, y, r, dmg, kind) {
+    g.fx.blasts.push({ x, y, r, kind });
+    if (!g.zn) return 0;
+    rebuildBuckets(g);
+    let n = 0;
+    forNear(g, x, y, r, k => {
+      const dx = g.zx[k] - x, dy = g.zy[k] - y; if (dx * dx + dy * dy > r * r || !g.zhp[k]) return;
+      g.zhp[k] = Math.max(0, g.zhp[k] - dmg);
+      if (!g.zhp[k]) { n++; g.stats.kills++; g.gold += RULES.bounty; g.fx.deaths.push({ x: g.zx[k], y: g.zy[k], kind: g.zk[k] }); }
+    });
+    if (n) for (let k = g.zn - 1; k >= 0; k--) if (!g.zhp[k]) removeZombie(g, k);
+    return n;
+  }
+  function shellsAndStrikes(g, dt) {
+    for (let k = g.shells.length - 1; k >= 0; k--) { const s = g.shells[k]; s.t -= dt; if (s.t <= 0) { g.shells.splice(k, 1); const B = s.kind === 'mlrs' ? BUILD.mlrs : s.kind === 'tank' ? SPECIALS.tank : s.kind === 'boat' ? SPECIALS.boat : BUILD.mortar; blast(g, s.x, s.y, B.splash * (s.kind === 'mlrs' ? s.mul || 1 : s.kind === 'mortar' ? g.mod.mortarSplash * (s.mul || 1) : 1), B.dmg, s.kind || 'mortar'); } }
+    for (let k = g.strikes.length - 1; k >= 0; k--) { const s = g.strikes[k]; s.t -= dt; if (s.t <= 0) { g.strikes.splice(k, 1); blast(g, s.x, s.y, SPECIALS.strike.radius, SPECIALS.strike.dmg, 'strike'); } }
+  }
+
+  function powerups(g, dt) {
+    const H = SPECIALS.heli, F = SPECIALS.fire; let dead = false;
+    const hit = (k, dmg) => { g.zhp[k] = Math.max(0, g.zhp[k] - dmg); if (!g.zhp[k]) { dead = true; g.stats.kills++; g.gold += RULES.bounty; g.fx.deaths.push({ x: g.zx[k], y: g.zy[k], kind: g.zk[k] }); } };
+    for (let j = g.helis.length - 1; j >= 0; j--) {
+      const h = g.helis[j]; if (h.dur) h.t -= dt; h.cd -= dt / 1000;
+      if (g.zn) {
+        rebuildBuckets(g);
+        // fly to the nearest crowd, hold over it, move on when it is gone
+        let m = nearestIn(g, h.x, h.y, H.sight); if (m < 0) m = nearestAny(g, h.x, h.y);
+        if (m >= 0) { const dx = g.zx[m] - h.x, dy = g.zy[m] - h.y, d = Math.hypot(dx, dy); if (d > H.radius * 0.5) { const st = Math.min(H.speed * dt / 1000, d); h.x += dx / d * st; h.y += dy / d * st; h.ang = Math.atan2(dy, dx); } }
+        while (h.cd <= 0) { const k = nearestIn(g, h.x, h.y, H.radius); if (k < 0) { h.cd = 0; break; } h.cd += 1 / H.rate; g.fx.shots.push({ x1: h.x, y1: h.y, x2: g.zx[k], y2: g.zy[k] }); hit(k, H.dmg); }
+      } else h.cd = 0;
+      if (h.dur && h.t <= 0) g.helis.splice(j, 1);
+    }
+    for (let j = g.fires.length - 1; j >= 0; j--) {
+      const f = g.fires[j]; f.t -= dt; f.cd -= dt;
+      if (f.cd <= 0) { f.cd += F.every; for (let k = 0; k < g.zn; k++) { const dx = g.zx[k] - f.x, dy = g.zy[k] - f.y; if (g.zhp[k] && dx * dx + dy * dy <= F.radius * F.radius) hit(k, F.dmg); } }
+      if (f.t <= 0) g.fires.splice(j, 1);
+    }
+    if (dead) for (let k = g.zn - 1; k >= 0; k--) if (!g.zhp[k]) removeZombie(g, k);
+  }
+
+  function vehicles(g, dt) {
+    const TK = SPECIALS.tank, BT = SPECIALS.boat; let dead = false;
+    const hit = (k, dmg) => { g.zhp[k] = Math.max(0, g.zhp[k] - dmg); if (!g.zhp[k]) { dead = true; g.stats.kills++; g.gold += RULES.bounty; g.fx.deaths.push({ x: g.zx[k], y: g.zy[k], kind: g.zk[k] }); } };
+    if (g.zn) rebuildBuckets(g);
+    for (let j = g.tanks.length - 1; j >= 0; j--) {
+      const v = g.tanks[j]; v.t -= dt * 1000;
+      if (g.zn) { let bites = 0; forNear(g, v.x, v.y, 1.2, k => { if (bites >= 6 || !g.zhp[k]) return; const dx = g.zx[k] - v.x, dy = g.zy[k] - v.y; if (dx * dx + dy * dy <= 1.2) { bites++; v.hp -= KINDS[g.zk[k]].dps * dt * 0.5; } }); }
+      if (v.t <= 0 || v.hp <= 0) { g.tanks.splice(j, 1); g.fx.blasts.push({ x: v.x, y: v.y, r: 1.2, kind: v.hp <= 0 ? 'strike' : 'mortar' }); continue; }
+      v.think -= dt;
+      if (v.aim >= g.zn || (v.aim >= 0 && !g.zhp[v.aim])) v.aim = -1;
+      if (v.think <= 0) { v.think = 0.5; v.aim = g.zn ? nearestIn(g, v.x, v.y, 14) : -1; if (v.aim < 0 && g.zn) v.aim = nearestAny(g, v.x, v.y); }
+      let gx = null, gy = null;
+      if (v.aim >= 0) { const d = Math.hypot(g.zx[v.aim] - v.x, g.zy[v.aim] - v.y); if (d > TK.range * 0.8) { gx = g.zx[v.aim]; gy = g.zy[v.aim]; } }
+      else if (v.tx != null) { const d = Math.hypot(v.tx - v.x, v.ty - v.y); if (d < 1) v.tx = v.ty = null; else { gx = v.tx; gy = v.ty; } }
+      if (gx != null) { v.ang = Math.atan2(gy - v.y, gx - v.x); moveUnit(g, v, gx, gy, TK.speed * dt); }
+      if (!g.zn) continue;
+      v.cd -= dt; v.mg -= dt;
+      if (v.cd <= 0) { const k = thickest(g, v.x, v.y, TK.range, 1.5); if (k >= 0) { v.cd = TK.reload; v.ang = Math.atan2(g.zy[k] - v.y, g.zx[k] - v.x); g.shells.push({ x1: v.x, y1: v.y, x: g.zx[k], y: g.zy[k], t: 350, dur: 350, kind: 'tank' }); } else v.cd = 0; }
+      while (v.mg <= 0) { const k = nearestIn(g, v.x, v.y, TK.range); if (k < 0) { v.mg = 0; break; } v.mg += 1 / TK.rate; if (g.rand() < TK.acc) { g.fx.shots.push({ x1: v.x, y1: v.y, x2: g.zx[k], y2: g.zy[k] }); hit(k, TK.mg); } }
+    }
+    for (let j = g.boats.length - 1; j >= 0; j--) {
+      const b = g.boats[j]; b.t -= dt * 1000;
+      if (b.t <= 0) { g.boats.splice(j, 1); continue; }
+      b.cd -= dt; if (b.cd > 0 || !g.zn) continue;
+      const k = thickest(g, b.x, b.y, BT.range, BT.min);
+      if (k < 0) { b.cd = 0; continue; }
+      b.cd = BT.reload; b.ang = Math.atan2(g.zy[k] - b.y, g.zx[k] - b.x);
+      g.shells.push({ x1: b.x, y1: b.y, x: g.zx[k] + (g.rand() - 0.5) * 2, y: g.zy[k] + (g.rand() - 0.5) * 2, t: BT.flight * 1000, dur: BT.flight * 1000, kind: 'boat' });
+    }
+    if (dead) for (let k = g.zn - 1; k >= 0; k--) if (!g.zhp[k]) removeZombie(g, k);
+  }
+  function takeFx(g) { const f = g.fx; g.fx = newFx(); return f; }
+
+  return {
+    CONFIG, T, T_NAME, T_COST, T_SPEED, Z, KINDS, S, BUILD, BY_ID, MENU, TROOP, SPECIALS, SKILL_IDS, UPGRADES, RULES, TICK, CP_HP, MAXZ, MAPS, MAP_IDS, ROUTES, CAMPAIGN, saved, held, civsSaved, stars, record, stopOpen, levelOpen,
+    createGame, step, tick, nextWave, build, buildLine, canBuild, costOf, sell, lineTiles, computeField, clear, drop, upgrade, upgradeCost, upgradeText, special, pickUpgrade,
+    addZombie, income, nightLen, spawnWindow, depotIncome, depotLinked, takeFx, idx, rng, nearestIn, coastal, maxHp,
+  };
+});
+
+</script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),cx=cv.getContext('2d');
+const qs=new URLSearchParams(location.search);
+const {T,S,Z,BUILD}=ZF;
+if(qs.get('full'))ZF.CONFIG.scale=1; // full-size maps (used by the older tests)
+let g=null,W=0,H=0,running=false,paused=false,speed=1,tool='pan',buildType='turret',seed=0,mapId=ZF.MAPS[qs.get('map')]?qs.get('map'):'route',level=0,mode=ZF.CAMPAIGN.modes[qs.get('mode')]?qs.get('mode'):'normal';
+const SPEEDS=[1,2,4];
+const fmt=n=>n>=1e4?Math.round(n/1e3)+'k':String(Math.floor(n));
+const PW=['heli','fire','strike','flare'];
+const MENU=ZF.MENU;
+
+// ---------- map styles: the same bake, a different palette. ?style= or localStorage zf.style ----------
+const STYLES={
+ field:{name:'Field map',dugout:'#7d6d49',bg:'#0d1210',ground:'#3d5c30',tone:70,snow:'#dfe5ea',rough:['#345229','#27401f'],sand:['#d2c69c','#c3b78c'],water:['#4380bd','#39709f','#2f6194'],ford:'#6fa3c6',bluff:['#514c46','#5d574f'],woods:['#16361e','#21502a'],building:'#2f3338',road:'#24262b',roofs:['#a89a7c','#b5a789','#9b8e72','#8f8a80']},
+ tactical:{name:'Tactical',dugout:'#111416',bg:'#090c0e',ground:'#151c19',tone:30,snow:'#2a3034',rough:['#121916','#0f1512'],sand:['#262821','#2c2e26'],water:['#0d1f2d','#0b1a27','#091521'],ford:'#17313f',bluff:['#2a2d30','#34383b'],woods:['#101d14','#152519'],building:'#1c2226',road:'#4a5359',roofs:null},
+ paper:{name:'Survey paper',dugout:'#c4b48a',bg:'#d9d2bd',ground:'#e6dfc8',tone:40,snow:'#f3f1ea',rough:['#dcd5bb','#d0c8ac'],sand:['#f1e8cc','#e7ddbd'],water:['#b9cfd8','#a8c2ce','#98b4c3'],ford:'#c6d8de',bluff:['#c6bca4','#b9ae95'],woods:['#c6d1ae','#aebd98'],building:'#8a8275',road:'#f7f3e6',roofs:['#a79e8f','#b3aa9a','#9d9385','#8e867a'],outline:'#6a6256'},
+ satellite:{name:'Satellite',dugout:'#7b6744',bg:'#0a0d0b',ground:'#2d4525',tone:110,snow:'#d6dde2',rough:['#283f21','#1d3119'],sand:['#c6b687','#b6a673'],water:['#2b5a85','#234d75','#1b4064'],ford:'#5a8bb0',bluff:['#463d35','#55493f'],woods:['#10261400'.slice(0,7),'#193a1f'],building:'#34373b',road:'#1d1f22',roofs:['#6d6a64','#7c766c','#5f5b56','#8a8275'],shadow:'rgba(0,0,0,.45)'},
+};
+const styleId=STYLES[qs.get('style')]?qs.get('style'):(STYLES[localStorage.getItem('zf.style')]?localStorage.getItem('zf.style'):'tactical');
+const STYLE=Object.assign({},STYLES[styleId]);
+// ---------- terrain bake: flat city-map look. Your land is in colour, everything else is grey ----------
+let SS=4,colCv,greyCv,litCv,litCtx,maskCv,maskCtx,maskImg,litKey=-1,ovCv,ovCtx,ovImg,ovBig,ovBigCtx,ovDirty=false,ovAt=0,infPrev;
+function hex(c){return[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]}
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const h2=(x,y,s)=>{let n=Math.imul((x*374761393+y*668265263+s*1442695041)|0,1274126177);n^=n>>>15;n=Math.imul(n,2246822519);return((n^(n>>>13))>>>0)/4294967296};
+function bakeTerrain(){
+ // No blocks: every kind of ground is drawn as a soft mask (scaled up, blurred, cut back to a clean edge), so the
+ // tile grid the rules run on never shows. Banks curve, roads have round corners, woods and towns are scattered shapes.
+ SS=Math.max(6,Math.round(1320/W));const BW=W*SS,BH=H*SS,sd=g.map.seed,terr=g.terr,PAD=3,PW=W+2*PAD,PH=H+2*PAD;
+ colCv=mk(BW,BH);greyCv=mk(BW,BH);litCv=mk(BW,BH);litCtx=litCv.getContext('2d');maskCv=mk(W,H);maskCtx=maskCv.getContext('2d');maskImg=maskCtx.createImageData(W,H);litKey=-1;
+ const cc=colCv.getContext('2d'),tmp=mk(BW,BH),tc=tmp.getContext('2d');
+ const smooth=(test,blur,cut)=>{const m=mk(PW,PH),mc=m.getContext('2d'),im=mc.createImageData(PW,PH);
+  for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){const tx=Math.max(0,Math.min(W-1,x-PAD)),ty=Math.max(0,Math.min(H-1,y-PAD));if(test(terr[ty*W+tx],tx,ty)){const q=(y*PW+x)*4;im.data[q]=im.data[q+1]=im.data[q+2]=im.data[q+3]=255}}
+  mc.putImageData(im,0,0);const o=mk(BW,BH),oc=o.getContext('2d');oc.imageSmoothingEnabled=true;oc.imageSmoothingQuality='high';oc.filter=`blur(${(blur*SS).toFixed(1)}px)`;oc.drawImage(m,-PAD*SS,-PAD*SS,PW*SS,PH*SS);oc.filter='none';
+  const d=oc.getImageData(0,0,BW,BH),al=d.data,lo=(cut||.5)*255-14,k=255/28;for(let q=3;q<al.length;q+=4){const v=(al[q]-lo)*k;al[q]=v<0?0:v>255?255:v}oc.putImageData(d,0,0);return o};
+ const paint=(mask,fill)=>{tc.globalCompositeOperation='source-over';tc.clearRect(0,0,BW,BH);fill(tc);tc.globalCompositeOperation='destination-in';tc.drawImage(mask,0,0);cc.drawImage(tmp,0,0)};
+ const flat=c=>t=>{t.fillStyle=c;t.fillRect(0,0,BW,BH)};
+ const dots=(base,dot,kind,r0,r1,n,seed)=>t=>{t.fillStyle=base;t.fillRect(0,0,BW,BH);t.fillStyle=dot;t.beginPath();for(let i=0;i<W*H;i++){if(terr[i]!==kind)continue;const x=i%W,y=(i/W)|0;for(let j=0;j<n;j++){const px=(x+h2(x,y,seed+j*7))*SS,py=(y+h2(x,y,seed+j*7+1))*SS,r=(r0+(r1-r0)*h2(x,y,seed+j*7+2))*SS;t.moveTo(px+r,py);t.arc(px,py,r,0,7)}}t.fill()};
+ const is=k=>t=>t===k,at=(x,y)=>terr[Math.max(0,Math.min(H-1,y))*W+Math.max(0,Math.min(W-1,x))];
+ // ground, with slow changes of tone instead of field squares
+ const ST=STYLE;cc.fillStyle=ST.ground;cc.fillRect(0,0,BW,BH);
+ {const nw=Math.ceil(W/7),nh=Math.ceil(H/7),n=mk(nw,nh),nc=n.getContext('2d'),im=nc.createImageData(nw,nh);for(let i=0;i<nw*nh;i++){const v=h2(i%nw,(i/nw)|0,sd+40);im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v<.5?0:255;im.data[i*4+3]=Math.abs(v-.5)*(ST.tone||70)}nc.putImageData(im,0,0);cc.imageSmoothingEnabled=true;cc.imageSmoothingQuality='high';cc.drawImage(n,0,0,BW,BH)}
+ paint(smooth(is(T.SNOW),.6),flat(ST.snow));
+ paint(smooth(is(T.ROUGH),.7),dots(ST.rough[0],ST.rough[1],T.ROUGH,.2,.42,2,11));
+ paint(smooth(is(T.SAND),.9),dots(ST.sand[0],ST.sand[1],T.SAND,.06,.13,1,21));
+ paint(smooth(t=>t===T.SAND||t===T.DUGOUT,.9),dots(ST.sand[0],ST.sand[1],T.SAND,.06,.13,1,21));
+ // dugouts: a dark pit with a lip of piled sand
+ paint(smooth(is(T.DUGOUT),.7,.3),flat(ST.sand[1]));paint(smooth(is(T.DUGOUT),.45,.55),flat(ST.dugout||'#6f6447'));
+ paint(smooth(t=>t===T.WATER||t===T.FORD,.9),flat(ST.water[0]));
+ paint(smooth((t,x,y)=>t===T.WATER&&g.landDist[y*W+x]>=3,1.3,.3),flat(ST.water[1]));
+ paint(smooth((t,x,y)=>t===T.WATER&&g.landDist[y*W+x]>=8,2,.3),flat(ST.water[2]));
+ paint(smooth(is(T.FORD),.6),flat(ST.ford));
+ paint(smooth(is(T.BLUFF),.8),flat(ST.bluff[0]));
+ paint(smooth((t,x,y)=>t===T.BLUFF&&at(x-2,y)===T.BLUFF&&at(x+2,y)===T.BLUFF&&at(x,y-2)===T.BLUFF&&at(x,y+2)===T.BLUFF,1.3,.3),flat(ST.bluff[1]));
+ paint(smooth(is(T.WOODS),.8),dots(ST.woods[0],ST.woods[1],T.WOODS,.3,.55,2,31));
+ paint(smooth(is(T.BUILDING),.45),flat(ST.building));
+ paint(smooth(is(T.ROAD),.45,.42),flat(ST.road));
+ // rooftops: loose, slightly turned, never on a grid
+ if(ST.roofs){const roofs=t=>{const TAN=ST.roofs;for(let i=0;i<W*H;i++){if(terr[i]!==T.BUILDING)continue;const x=i%W,y=(i/W)|0,r=h2(x,y,sd+9);if(r<.38)continue;
+   const w=(.55+h2(x,y,sd+10)*.75)*SS,h=(.5+h2(x,y,sd+11)*.6)*SS;t.save();t.translate((x+.5+(h2(x,y,sd+12)-.5)*.5)*SS,(y+.5+(h2(x,y,sd+13)-.5)*.5)*SS);t.rotate((h2((x/5)|0,(y/5)|0,sd+14)-.5)*.9+(h2(x,y,sd+15)-.5)*.25);if(ST.shadow){t.fillStyle=ST.shadow;t.fillRect(-w/2+SS*.16,-h/2+SS*.2,w,h)}t.fillStyle=TAN[(r*40|0)%4];t.fillRect(-w/2,-h/2,w,h);if(ST.outline){t.strokeStyle=ST.outline;t.lineWidth=Math.max(1,SS*.08);t.strokeRect(-w/2,-h/2,w,h)}t.restore()}};
+  paint(smooth(is(T.BUILDING),.5,.66),roofs)}
+ // the same picture in grey, for land that is not yours
+ {const src=cc.getImageData(0,0,BW,BH),d=src.data,gc=greyCv.getContext('2d'),out=gc.createImageData(BW,BH),o=out.data;
+  for(let q=0;q<d.length;q+=4){const R=d[q],G=d[q+1],B=d[q+2],l=(.3*R+.59*G+.11*B)*.5+12,wt=B>R+25&&B>G;o[q]=wt?l*.62:l;o[q+1]=wt?l*.8:l;o[q+2]=wt?l*1.15:l+4;o[q+3]=255}gc.putImageData(out,0,0)}
+ ovCv=mk(W,H);ovCtx=ovCv.getContext('2d');ovImg=ovCtx.createImageData(W,H);ovBig=mk(W*4,H*4);ovBigCtx=ovBig.getContext('2d');
+ infPrev=new Uint8Array(W*H).fill(255);paintOverlay(true);
+}
+function relight(){const m=maskImg.data;m.fill(0);if(g.map.route)for(let q=3;q<m.length;q+=4)m[q]=255; /* on a route the whole road is yours: no grey patches inside the barriers */ else for(let i=0;i<W*H;i++)if(g.owned[i]){const x=i%W,y=(i/W)|0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<W&&yy<H)m[(yy*W+xx)*4+3]=255}}maskCtx.putImageData(maskImg,0,0);
+ litCtx.globalCompositeOperation='source-over';litCtx.clearRect(0,0,litCv.width,litCv.height);litCtx.imageSmoothingEnabled=true;litCtx.drawImage(maskCv,0,0,litCv.width,litCv.height);
+ litCtx.globalCompositeOperation='source-in';litCtx.drawImage(colCv,0,0);litKey=g.ownedTotal}
+const YOU=hex('#6fa8ff'),INF=hex('#7d8f4a'),CORE=hex('#5a1a1a');
+// the ground the dead have taken: a soft stain, never squares. Repainted a few times a second at most
+function paintOverlay(all){
+ const d=ovImg.data;let ch=false;
+ for(let i=0;i<W*H;i++){const v=g.owned[i]?(g.infected[i]?2:1):0;if(!all&&infPrev[i]===v)continue;infPrev[i]=v;ch=true;const q=i*4;
+  if(v===2){d[q]=INF[0];d[q+1]=INF[1];d[q+2]=INF[2];d[q+3]=150}else d[q+3]=0}
+ if(ch){ovCtx.putImageData(ovImg,0,0);ovDirty=true}
+ if(ovDirty&&(all||performance.now()-ovAt>250)){ovAt=performance.now();ovDirty=false;const c=ovBigCtx;c.clearRect(0,0,ovBig.width,ovBig.height);c.imageSmoothingEnabled=true;c.filter='blur(3px)';c.drawImage(ovCv,0,0,ovBig.width,ovBig.height);c.filter='none'}
+}
+
+// ---------- camera: the whole field fits between the top bar and the dock; scroll or pinch to zoom, drag to look ----------
+const cam={z:1,x:0,y:0};
+let padT=48,padB=84;
+function fitScale(){return Math.min(innerWidth/W,Math.max(120,innerHeight-padT-padB)/H)}
+function view(){const vw=innerWidth,vh=innerHeight,sc=fitScale()*cam.z;const mw=W*sc,mh=H*sc,bh=vh-padT-padB;
+ const lx=mw>vw?(mw-vw)/2+40:0;cam.x=Math.max(-lx,Math.min(lx,cam.x));const ly=mh>bh?(mh-bh)/2+60:0;cam.y=Math.max(-ly,Math.min(ly,cam.y));
+ return{sc,ox:(vw-mw)/2+cam.x,oy:padT+(bh-mh)/2+cam.y}}
+function zoomAt(f,px,py){const a=view(),tx=(px-a.ox)/a.sc,ty=(py-a.oy)/a.sc;cam.z=Math.max(1,Math.min(12,cam.z*f));
+ const vw=innerWidth,vh=innerHeight,sc=fitScale()*cam.z;cam.x=px-tx*sc-(vw-W*sc)/2;cam.y=py-ty*sc-padT-((vh-padT-padB)-H*sc)/2;view()}
+function tileAt(px,py){const v=view(),x=Math.floor((px-v.ox)/v.sc),y=Math.floor((py-v.oy)/v.sc);return x<0||y<0||x>=W||y>=H?-1:y*W+x}
+function tileF(px,py){const v=view();return[(px-v.ox)/v.sc,(py-v.oy)/v.sc]}
+function focus(x,y,z){cam.z=z;cam.x=0;cam.y=0;const v=view();cam.x+=innerWidth/2-((x+.5)*v.sc+v.ox);cam.y+=innerHeight/2-((y+.5)*v.sc+v.oy);view()}
+function resize(){const r=devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;cx.setTransform(r,0,0,r,0,0);placeSheets()}
+function placeSheets(){const d=$('#dock');if(!d)return;const b=innerHeight-d.getBoundingClientRect().top+8;$('#pick').style.bottom=b+'px';$('#hint').style.bottom=(b+2)+'px';padB=b+6;padT=$('#top').getBoundingClientRect().bottom+4}
+addEventListener('resize',resize);
+
+// ---------- glyphs: the same simple marks on the map and on the dock. Drop PNGs into /zf/img/ to replace them ----------
+const ART={},ART_IDS=['turret','mortar','mlrs','garrison'],ART_SRC=window.ZF_ART||{};
+function useArt(id,src){const im=new Image();im.onload=()=>{ART[S[id.toUpperCase()]]=im;const b=document.querySelector(`#dock [data-tool=${id}]`);if(b){const c=b.querySelector('canvas');if(c){const ic=new Image();ic.alt='';ic.src=src;c.replaceWith(ic)}}};im.src=src}
+for(const id of ART_IDS)if(ART_SRC[id])useArt(id,ART_SRC[id]);
+if(!window.ZF_ART&&location.protocol!=='file:')fetch('/zf/img/art.json').then(r=>r.ok?r.json():[]).then(list=>{for(const id of list)if(ART_IDS.includes(id))useArt(id,`/zf/img/${id}.png`)}).catch(()=>{});
+const COL={[S.TURRET]:'#6fa8ff',[S.MORTAR]:'#ffd34d',[S.MLRS]:'#ff9d5c',[S.GARRISON]:'#b9f55c',[S.LIGHT]:'#fff3c0',[S.BARRACKS]:'#6fa8ff',[S.DEPOT]:'#ffd34d',[S.HARBOUR]:'#5fb3e8'};
+// draw a unit mark at 0,0 with radius r, barrel pointing along +x
+function glyph(c,type,r,ang){
+ c.save();c.rotate(ang||0);c.lineCap='round';
+ const col=COL[type]||'#d9e2d4';c.fillStyle='#0f1612';c.strokeStyle=col;c.lineWidth=Math.max(1.5,r*.22);
+ c.beginPath();c.arc(0,0,r,0,7);c.fill();c.stroke();
+ c.strokeStyle='#e6ece2';
+ if(type===S.TURRET){c.lineWidth=Math.max(1.5,r*.3);c.beginPath();c.moveTo(0,0);c.lineTo(r*1.5,0);c.stroke();c.fillStyle='#e6ece2';c.beginPath();c.arc(0,0,r*.3,0,7);c.fill()}
+ else if(type===S.MORTAR){c.lineWidth=Math.max(2,r*.55);c.beginPath();c.moveTo(0,0);c.lineTo(r*.95,0);c.stroke()}
+ else if(type===S.MLRS){c.lineWidth=Math.max(1.5,r*.26);for(const o of[-.42,0,.42]){c.beginPath();c.moveTo(-r*.3,o*r);c.lineTo(r*1.1,o*r);c.stroke()}}
+ else if(type===S.GARRISON){c.fillStyle=col;c.beginPath();c.arc(0,0,r*.38,0,7);c.fill()}
+ else if(type==='drop'){c.strokeStyle=col;c.lineWidth=Math.max(1.5,r*.2);c.beginPath();c.arc(0,-r*.2,r*.62,Math.PI,0);c.stroke();c.beginPath();c.moveTo(-r*.62,-r*.2);c.lineTo(0,r*.55);c.lineTo(r*.62,-r*.2);c.stroke();c.fillStyle='#6fa8ff';c.beginPath();c.arc(0,r*.6,r*.22,0,7);c.fill()}
+ else if(type==='heli'){c.fillStyle='#e6ece2';c.beginPath();c.ellipse(0,0,r*.7,r*.32,0,0,7);c.fill();c.strokeStyle='#e6ece2';c.lineWidth=Math.max(1.2,r*.14);c.beginPath();c.moveTo(-r,-r*.5);c.lineTo(r,r*.5);c.moveTo(-r,r*.5);c.lineTo(r,-r*.5);c.stroke()}
+ else if(type==='fire'){c.fillStyle='#ff8a4d';c.beginPath();c.moveTo(0,-r*.8);c.quadraticCurveTo(r*.8,0,0,r*.7);c.quadraticCurveTo(-r*.8,0,0,-r*.8);c.fill();c.fillStyle='#ffd34d';c.beginPath();c.arc(0,r*.25,r*.28,0,7);c.fill()}
+ else if(type==='strike'){c.strokeStyle='#ff8a7a';c.lineWidth=Math.max(1.3,r*.16);c.beginPath();c.arc(0,0,r*.55,0,7);c.moveTo(-r*.9,0);c.lineTo(r*.9,0);c.moveTo(0,-r*.9);c.lineTo(0,r*.9);c.stroke()}
+ else if(type==='flare'){c.fillStyle='#ffd34d';c.beginPath();c.arc(0,0,r*.35,0,7);c.fill()}
+ else if(type==='tank'){c.fillStyle='#d9e2d4';c.fillRect(-r*.7,-r*.5,r*1.4,r);c.fillStyle='#0f1612';c.beginPath();c.arc(0,0,r*.32,0,7);c.fill();c.strokeStyle='#d9e2d4';c.lineWidth=Math.max(1.5,r*.22);c.beginPath();c.moveTo(0,0);c.lineTo(r*1.3,0);c.stroke()}
+ else if(type==='boat'){c.fillStyle='#d9e2d4';c.beginPath();c.moveTo(r*.95,0);c.lineTo(-r*.7,-r*.42);c.lineTo(-r*.7,r*.42);c.closePath();c.fill()}
+ else if(type==='up'){c.strokeStyle=col;c.lineWidth=Math.max(1.5,r*.22);c.beginPath();c.moveTo(0,r*.55);c.lineTo(0,-r*.55);c.moveTo(-r*.5,0);c.lineTo(0,-r*.55);c.lineTo(r*.5,0);c.stroke()}
+ else if(type==='sell'){c.strokeStyle='#ff8a7a';c.lineWidth=Math.max(1.5,r*.22);c.beginPath();c.moveTo(-r*.45,-r*.45);c.lineTo(r*.45,r*.45);c.moveTo(r*.45,-r*.45);c.lineTo(-r*.45,r*.45);c.stroke()}
+ else if(type==='next'){c.fillStyle='#ff8a7a';c.beginPath();c.moveTo(-r*.4,-r*.55);c.lineTo(r*.6,0);c.lineTo(-r*.4,r*.55);c.closePath();c.fill()}
+ else if(type==='spd'){c.fillStyle='#e6ece2';c.beginPath();c.moveTo(-r*.6,-r*.5);c.lineTo(-r*.05,0);c.lineTo(-r*.6,r*.5);c.closePath();c.moveTo(r*.05,-r*.5);c.lineTo(r*.6,0);c.lineTo(r*.05,r*.5);c.closePath();c.fill()}
+ else if(type==='pause'){c.fillStyle='#e6ece2';c.fillRect(-r*.45,-r*.5,r*.3,r);c.fillRect(r*.15,-r*.5,r*.3,r)}
+ c.restore()}
+for(const b of document.querySelectorAll('#dock button')){const c=b.querySelector('canvas');if(!c)continue;const r=devicePixelRatio||1;c.width=c.height=24*r;const k=c.getContext('2d');k.setTransform(r,0,0,r,0,0);k.translate(12,12);
+ const t=b.dataset.tool||b.id;const type=S[(t||'').toUpperCase()]||t;glyph(k,type,8,MENU.includes(t)?-Math.PI/2:0)}
+
+// ---------- fx ----------
+let shots=[],splats=[],flashes=[],blasts=[],spits=[],floats=[],rings=[];const SPLAT_MAX=500;
+function pullFx(now){const f=ZF.takeFx(g);
+ for(const s of f.shots)shots.push({...s,t:now});if(shots.length>700)shots.splice(0,shots.length-700);
+ for(const d of f.deaths)splats.push({x:d.x,y:d.y,t:now,r:(d.kind===Z.BRUTE||d.kind===Z.BOSS?.6:.25)+Math.random()*.25});
+ if(splats.length>SPLAT_MAX)splats.splice(0,splats.length-SPLAT_MAX);
+ for(const b of f.broken){flashes.push({x:b.x,y:b.y,t:now});toast(`${BUILD[ZF.BY_ID[b.t]].name} destroyed`,'warn',2500,'brk'+b.t)}
+ for(const b of f.blasts)blasts.push({...b,t:now});
+ for(const l of f.fallen){const nx=g.fronts.find(o=>o.held&&o.x>l.x);toast(`Line lost: ${l.name}.${nx?' Fall back to '+nx.name+'.':' They are in the town.'}`,'warn',4500,'fall'+l.x)}
+ for(const s of f.spits)spits.push({...s,t:now});if(spits.length>200)spits.splice(0,spits.length-200);
+ for(const a of f.arrivals)floats.push({s:'+'+a.gold,x:a.x,y:a.y,t:now});
+ for(const d of f.drops){rings.push({x:d.x,y:d.y,t:now,col:d.garrison?'#b9f55c':'#6fa8ff'});if(!d.garrison)floats.push({s:`${d.n} troops`,x:d.x,y:d.y,t:now,col:'#6fa8ff'})}
+ for(const u of f.unitDeaths)splats.push({x:u.x,y:u.y,t:now,r:.25,blue:true});
+ for(const s of f.spawns)if(s.kind===Z.BOSS)toast('A Horde Boss has come ashore','warn',4000,'boss');
+ if(f.civ.length){const c=f.civ[f.civ.length-1];civHit=now;toast(`They're in the town: ${c.left} civilian${c.left===1?'':'s'} left`,'warn',3000,'civ');for(const e of f.civ)flashes.push({x:e.x,y:e.y,t:now})}
+}
+let civHit=-1e9;
+
+// ---------- draw ----------
+let drag=null,hoverT=-1,hoverF=[0,0],lastFrame=performance.now(),drawMs=0,simMs=0;
+const ZCOL=['#4fe05a','#a6f58c','#2fb34a','#4fe0b0','#c8f03c','#1f9a3a'],ZSIZE=[1,.8,1.7,1,1.1,2.8];
+function draw(now){
+ const t0=performance.now();
+ const vw=innerWidth,vh=innerHeight,v=view(),sc=v.sc,ox=v.ox,oy=v.oy;
+ cx.fillStyle=STYLE.bg;cx.fillRect(0,0,vw,vh);
+ cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+ if(litKey!==g.ownedTotal)relight();
+ cx.drawImage(greyCv,ox,oy,W*sc,H*sc);cx.drawImage(litCv,ox,oy,W*sc,H*sc);
+ paintOverlay(false);cx.drawImage(ovBig,ox,oy,W*sc,H*sc);
+ const X=x=>ox+x*sc,Y=y=>oy+y*sc,base=Math.max(3,sc*.6);
+ // blood and fallen troops
+ for(let k=splats.length-1;k>=0;k--){const s=splats[k],a=1-(now-s.t)/700;if(a<=0){splats.splice(k,1);continue}cx.globalAlpha=a*.6;cx.fillStyle=s.blue?'#1d3660':'#3a1010';cx.beginPath();cx.arc(X(s.x),Y(s.y),Math.max(1,s.r*sc),0,7);cx.fill()}
+ cx.globalAlpha=1;
+ // the lines: a ring on every way through, lime while the line holds, red once it has fallen
+ if(g.fronts.length){cx.font="700 11px 'Barlow Condensed',sans-serif";cx.textAlign='left';cx.textBaseline='top';
+  g.fronts.forEach((f,k)=>{const px=X(f.x),col=f.held?'#b9f55c':'#ff8a7a';cx.globalAlpha=f.held?.55:.95;cx.strokeStyle=col;cx.lineWidth=f.held?1.2:2.2;cx.setLineDash([4,6]);for(const c of g.map.chokes)if(c.front===k){cx.beginPath();cx.arc(X(c.x-3),Y(c.y+.5),sc*2.6,0,7);cx.stroke()}cx.setLineDash([]);
+   const lbl=`${k+1} ${f.name.toUpperCase()}${f.held?'':' · FALLEN'}`,tw=cx.measureText(lbl).width+8,ly=Math.max(Y(0)+2,padT)+(k%2)*15;cx.globalAlpha=.9;cx.fillStyle='#0a0f0ccc';cx.fillRect(px+2,ly,tw,14);cx.fillStyle=col;cx.fillText(lbl,px+6,ly+2)});cx.globalAlpha=1}
+ // command post: a round lime post
+ {const c=g.map.cp,px=X(c.x+.5),py=Y(c.y+.5),r=sc*1.5;cx.fillStyle='#b9f55c';cx.beginPath();cx.arc(px,py,r,0,7);cx.fill();cx.fillStyle='#07110d';cx.beginPath();cx.arc(px,py,r*.78,0,7);cx.fill();
+  cx.fillStyle='#b9f55c';cx.font=`900 ${Math.max(9,r*.8)}px 'Barlow Condensed',sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('CP',px,py+1)}
+ // placed units: picture if there is one, else a glyph. Level pips under the ones that have been upgraded
+ const sT=g.sType,sH=g.sHp;
+ for(const gun of g.guns){const px=X(gun.x),py=Y(gun.y),im=ART[gun.type],r=Math.max(5,sc*.6),turn=gun.type!==S.GARRISON;
+  if(im){const w=Math.max(26,sc*2.2);cx.save();cx.translate(px,py);if(turn)cx.rotate(gun.ang+Math.PI/2);cx.drawImage(im,-w/2,-w/2,w,w);cx.restore()}
+  else{cx.save();cx.translate(px,py);glyph(cx,gun.type,r,turn?gun.ang:0);cx.restore()}
+  const lv=gun.lvl||1;if(lv>1){cx.fillStyle='#ffd34d';for(let k=0;k<lv;k++){cx.beginPath();cx.arc(px-(lv-1)*3+k*6,py+r+6,2,0,7);cx.fill()}}
+  const hp=sH[gun.tile]/ZF.maxHp(g,ZF.BY_ID[gun.type]);if(hp<.99&&!(gun.site&&gun.site.t>0)){cx.fillStyle='#000a';cx.fillRect(px-r,py+r+2,2*r,2);cx.fillStyle=hp>.4?'#b9f55c':'#ff8a7a';cx.fillRect(px-r,py+r+2,2*r*hp,2)}}
+ for(const st of g.sites){const px=X(st.x),py=Y(st.y),r=Math.max(8,sc*.95);cx.strokeStyle='#0a0f0ccc';cx.lineWidth=4;cx.beginPath();cx.arc(px,py,r,0,7);cx.stroke();cx.strokeStyle='#ffd34d';cx.lineWidth=2.5;cx.beginPath();cx.arc(px,py,r,-Math.PI/2,-Math.PI/2+6.283*(1-st.t/st.dur));cx.stroke()}
+ // tanks and boats
+ for(const t of g.tanks){cx.save();cx.translate(X(t.x),Y(t.y));glyph(cx,'tank',Math.max(6,sc*.8),t.ang);cx.restore();if(t.hp<ZF.SPECIALS.tank.hp*.99){const r=Math.max(6,sc*.8);cx.fillStyle='#000a';cx.fillRect(X(t.x)-r,Y(t.y)+r+2,2*r,2);cx.fillStyle='#b9f55c';cx.fillRect(X(t.x)-r,Y(t.y)+r+2,2*r*t.hp/ZF.SPECIALS.tank.hp,2)}}
+ for(const b of g.boats){cx.save();cx.translate(X(b.x),Y(b.y));glyph(cx,'boat',Math.max(7,sc*1.1),b.ang);cx.restore()}
+ // tracers, spit, shells
+ cx.lineWidth=Math.max(1,sc*.1);
+ for(let k=shots.length-1;k>=0;k--){const s=shots[k],a=1-(now-s.t)/110;if(a<=0){shots.splice(k,1);continue}cx.globalAlpha=a;cx.strokeStyle=s.troop?'#9cc4ff':'#ffd34d';cx.beginPath();cx.moveTo(X(s.x1),Y(s.y1));cx.lineTo(X(s.x2),Y(s.y2));cx.stroke()}
+ for(let k=spits.length-1;k>=0;k--){const s=spits[k],a=1-(now-s.t)/400;if(a<=0){spits.splice(k,1);continue}const f=1-a;cx.globalAlpha=a;cx.fillStyle='#c6d64e';cx.beginPath();cx.arc(X(s.x1+(s.x2-s.x1)*f),Y(s.y1+(s.y2-s.y1)*f),Math.max(1.5,sc*.25),0,7);cx.fill()}
+ cx.globalAlpha=1;
+ for(const s of g.shells){const f=1-s.t/s.dur,x=s.x1+(s.x-s.x1)*f,y=s.y1+(s.y-s.y1)*f-(s.kind==='tank'?0:Math.sin(f*Math.PI)*3);cx.fillStyle=s.kind==='mlrs'?'#ff9d5c':'#ffd34d';cx.beginPath();cx.arc(X(x),Y(y),Math.max(1.5,sc*.22),0,7);cx.fill()}
+ for(const s of g.strikes){const r=ZF.SPECIALS.strike.radius*sc,p=.5+.5*Math.sin(now/90);cx.strokeStyle=`rgba(255,138,122,${.5+.5*p})`;cx.lineWidth=2;cx.beginPath();cx.arc(X(s.x),Y(s.y),r,0,7);cx.moveTo(X(s.x)-r,Y(s.y));cx.lineTo(X(s.x)+r,Y(s.y));cx.moveTo(X(s.x),Y(s.y)-r);cx.lineTo(X(s.x),Y(s.y)+r);cx.stroke()}
+ for(let k=blasts.length-1;k>=0;k--){const b=blasts[k],dur=b.kind==='strike'?700:420,a=1-(now-b.t)/dur;if(a<=0){blasts.splice(k,1);continue}
+  cx.globalAlpha=a;cx.fillStyle=b.kind==='strike'?'#ffb36b':b.kind==='mlrs'?'#ff9d5c':'#ffd34d';cx.beginPath();cx.arc(X(b.x),Y(b.y),b.r*sc*(1.1-a*.4),0,7);cx.fill();cx.globalAlpha=1}
+ for(let k=flashes.length-1;k>=0;k--){const f=flashes[k],a=1-(now-f.t)/500;if(a<=0){flashes.splice(k,1);continue}cx.globalAlpha=a;cx.strokeStyle='#ff8a7a';cx.lineWidth=2;cx.beginPath();cx.arc(X(f.x),Y(f.y),sc*(1.5-a),0,7);cx.stroke()}
+ for(let k=rings.length-1;k>=0;k--){const f=rings[k],a=1-(now-f.t)/900;if(a<=0){rings.splice(k,1);continue}cx.globalAlpha=a;cx.strokeStyle=f.col;cx.lineWidth=1.5;cx.beginPath();cx.arc(X(f.x),Y(f.y),sc*(.6+2.2*(1-a)),0,7);cx.stroke()}
+ cx.globalAlpha=1;
+ for(const f of g.fires){const a=Math.min(1,f.t/1500),R=ZF.SPECIALS.fire.radius*sc,fl=.75+.25*Math.sin(now/90+f.x);const gr=cx.createRadialGradient(X(f.x),Y(f.y),0,X(f.x),Y(f.y),R);gr.addColorStop(0,`rgba(255,214,120,${.75*a*fl})`);gr.addColorStop(.6,`rgba(255,120,40,${.5*a*fl})`);gr.addColorStop(1,'rgba(255,80,20,0)');cx.fillStyle=gr;cx.beginPath();cx.arc(X(f.x),Y(f.y),R,0,7);cx.fill()}
+ // troops: blue dots, the same mark as the dead
+ if(g.units.length){cx.fillStyle='#6fa8ff';cx.beginPath();for(const u of g.units){const px=X(u.x),py=Y(u.y);if(px<-9||py<-9||px>vw+9||py>vh+9)continue;cx.moveTo(px+base/2,py);cx.arc(px,py,base/2,0,7)}cx.fill()}
+ // the dead: plain green dots
+ const zn=g.zn;
+ if(zn){for(let kind=0;kind<6;kind++){const zs=base*ZSIZE[kind];cx.fillStyle=ZCOL[kind];cx.beginPath();let any=false;
+   for(let k=0;k<zn;k++){if(g.zk[k]!==kind)continue;const px=X(g.zx[k]),py=Y(g.zy[k]);if(px<-9||py<-9||px>vw+9||py>vh+9)continue;cx.moveTo(px+zs/2,py);cx.arc(px,py,zs/2,0,7);any=true}
+   if(any)cx.fill()}
+  for(let k=0;k<zn;k++){const kd=g.zk[k];if(kd!==Z.BOSS&&!(kd===Z.BRUTE&&sc>4))continue;const px=X(g.zx[k]),py=Y(g.zy[k]),w=base*ZSIZE[kd];cx.fillStyle='#000b';cx.fillRect(px-w/2,py-w/2-5,w,3);cx.fillStyle='#ff8a7a';cx.fillRect(px-w/2,py-w/2-5,w*g.zhp[k]/g.zmax[k],3)}}
+ // helicopters, over everything
+ for(const h of g.helis){const px=X(h.x),py=Y(h.y),r=Math.max(7,sc*1.1),a=h.dur?Math.min(1,h.t/800):1;cx.globalAlpha=a;cx.strokeStyle='#d9e2d4';cx.setLineDash([3,6]);cx.lineWidth=1;cx.beginPath();cx.arc(px,py,ZF.SPECIALS.heli.radius*sc,0,7);cx.stroke();cx.setLineDash([]);
+  cx.save();cx.translate(px,py);cx.rotate(h.ang);cx.fillStyle='#0c120f';cx.strokeStyle='#d9e2d4';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(0,0,r,r*.45,0,0,7);cx.fill();cx.stroke();cx.fillRect(-r*1.9,-r*.1,r,r*.2);cx.restore();
+  cx.strokeStyle='rgba(217,226,212,.8)';cx.lineWidth=2;const ra=now/40;cx.beginPath();cx.moveTo(px-Math.cos(ra)*r*1.5,py-Math.sin(ra)*r*1.5);cx.lineTo(px+Math.cos(ra)*r*1.5,py+Math.sin(ra)*r*1.5);cx.moveTo(px-Math.cos(ra+1.57)*r*1.5,py-Math.sin(ra+1.57)*r*1.5);cx.lineTo(px+Math.cos(ra+1.57)*r*1.5,py+Math.sin(ra+1.57)*r*1.5);cx.stroke();cx.globalAlpha=1}
+ for(let k=floats.length-1;k>=0;k--){const f=floats[k],a=1-(now-f.t)/1500;if(a<=0){floats.splice(k,1);continue}cx.globalAlpha=a;cx.fillStyle=f.col||'#ffd34d';cx.font="600 12px 'JetBrains Mono',monospace";cx.textAlign='center';cx.textBaseline='bottom';cx.fillText(f.s,X(f.x),Y(f.y)-12-(1-a)*14)}
+ cx.globalAlpha=1;
+ // where the wave comes from, and roughly how many
+ if(g.plan&&(g.phase==='day'||g.phase==='dusk'||g.phase==='night')&&!(g.phase==='night'&&g.phaseT>=ZF.spawnWindow(g))){
+  const pulse=.6+.4*Math.sin(now/180),rr=Math.max(10,sc*3.2);
+  for(const b of g.plan.beaches){const bx=X(b.x+.5),by=Y(b.y+.5),c=g.map.cp,ang=Math.atan2(c.y-b.y,c.x-b.x);
+   cx.globalAlpha=pulse;cx.strokeStyle='#ff8a7a';cx.lineWidth=2.5;cx.beginPath();cx.arc(bx,by,rr,0,7);cx.stroke();
+   cx.fillStyle='#ff8a7a';cx.save();cx.translate(bx+Math.cos(ang)*(rr+6),by+Math.sin(ang)*(rr+6));cx.rotate(ang);cx.beginPath();cx.moveTo(8,0);cx.lineTo(-6,-6);cx.lineTo(-3,0);cx.lineTo(-6,6);cx.closePath();cx.fill();cx.restore();
+   cx.globalAlpha=1;cx.font="700 12px 'Barlow Condensed',sans-serif";cx.textAlign='center';cx.textBaseline='bottom';const lbl=`${b.name.toUpperCase()} ~${Math.round(b.count/10)*10||b.count}`;
+   const tw=cx.measureText(lbl).width+10;cx.fillStyle='#0a0f0ccc';cx.fillRect(bx-tw/2,by-rr-20,tw,17);cx.fillStyle='#ff8a7a';cx.fillText(lbl,bx,by-rr-4)}
+  cx.globalAlpha=1}
+ // the cursor: a round ghost, a range ring, never a square
+ if(hoverT>=0&&tool!=='pan'&&!drag){const [fx,fy]=hoverF,x=hoverT%W,y=(hoverT/W)|0;cx.lineWidth=1.5;
+  if(tool==='build'){const why=ZF.canBuild(g,buildType,hoverT),b=BUILD[buildType],col=why?'#ff8a7a':'#b9f55c';
+   if(b.range){cx.strokeStyle=col;cx.setLineDash([4,5]);cx.beginPath();cx.arc(X(x+.5),Y(y+.5),(b.range+(buildType==='turret'?g.mod.turretRange:0))*sc,0,7);cx.stroke();if(b.min){cx.beginPath();cx.arc(X(x+.5),Y(y+.5),b.min*sc,0,7);cx.stroke()}cx.setLineDash([])}
+   cx.globalAlpha=.75;cx.save();cx.translate(X(x+.5),Y(y+.5));glyph(cx,BUILD[buildType].id,Math.max(5,sc*.6),-Math.PI/2);cx.restore();cx.globalAlpha=1;if(why){cx.strokeStyle=col;cx.beginPath();cx.arc(X(x+.5),Y(y+.5),Math.max(7,sc*.9),0,7);cx.stroke()}}
+  else if(tool==='drop'){cx.strokeStyle='#6fa8ff';cx.setLineDash([4,5]);cx.beginPath();cx.arc(X(fx),Y(fy),1.3*sc,0,7);cx.stroke();cx.setLineDash([])}
+  else if(PW.includes(tool)||tool==='tank'||tool==='boat'){const sp=ZF.SPECIALS[tool],r=(sp.radius||sp.range||2)*sc;cx.strokeStyle=tool==='boat'?'#5fb3e8':'#ff8a7a';cx.setLineDash([5,4]);cx.beginPath();cx.arc(X(fx),Y(fy),Math.min(r,sc*8),0,7);cx.stroke();cx.setLineDash([])}
+  else{cx.strokeStyle=tool==='sell'?'#ff8a7a':'#ffd34d';cx.beginPath();cx.arc(X(x+.5),Y(y+.5),Math.max(7,sc*.9),0,7);cx.stroke()}}
+ drawMs=drawMs*.9+(performance.now()-t0)*.1;
+}
+
+// ---------- HUD ----------
+let hudKey='';
+const SKILL_TOOLS=['drop','heli','fire','strike','tank','boat'];
+function hud(){
+ const p=g.phase,left=Math.max(0,Math.ceil((g.phaseLen-g.phaseT)/1000)),hit=performance.now()-civHit<700;
+ const names={day:`Build · wave ${g.night} in`,dusk:`Wave ${g.night} incoming`,night:`Wave ${g.night}/${g.nights}`,dawn:`Wave ${g.night} cleared`,won:'Pass',lost:'Fail'};
+ const fh=g.fronts.filter(f=>f.held).length,cds=SKILL_TOOLS.map(k=>Math.ceil(g.special[k]/250)).join('/');
+ const key=[fh,p,g.night,left,g.gold|0,Math.round(g.cpHp),g.zn,g.civs,hit,g.troops|0,g.troopCap,cds,buildType,tool,g.units.length].join('|');if(key===hudKey)return;hudKey=key;
+ $('#phase').className=p;$('#phaseTxt').textContent=names[p];$('#clock').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;$('#clock').hidden=p==='night'||p==='won'||p==='lost';
+ $('#civs').textContent=`${g.civs}/${g.civTotal}`;$('#civs').style.color=g.civs>=g.civTotal*.9?'#b9f55c':g.civs>=g.civTotal*.6?'#ffd34d':'#ff8a7a';$('#civStat').classList.toggle('hit',hit);
+ $('#next').hidden=p!=='day';$('#nextIn').textContent=left+' s';
+ $('#gold').textContent=fmt(g.gold);$('#troops').textContent=`${g.troops|0}/${g.troopCap}${g.units.length?' · '+g.units.length+' out':''}`;
+ $('#cpbar i').style.width=(100*g.cpHp/g.cpMax)+'%';$('#cpbar i').style.background=g.cpHp/g.cpMax>.4?'#b9f55c':'#ff8a7a';
+ $('#zc').textContent=fmt(g.zn);$('#linesStat').hidden=!g.fronts.length;$('#linesN').textContent=`${fh}/${g.fronts.length}`;$('#linesN').style.color=fh===g.fronts.length?'#b9f55c':fh?'#ffd34d':'#ff8a7a';
+ for(const t of MENU){const b=bt(t),c=ZF.costOf(g,t);b.querySelector('small').textContent=c;b.disabled=g.gold<c;b.classList.toggle('on',tool==='build'&&buildType===t)}
+ for(const k of SKILL_TOOLS){const b=bt(k),sp=ZF.SPECIALS[k],have=g.skills.includes(k),cd=g.special[k];b.hidden=!have;if(!have)continue;
+  const sm=b.querySelector('small');if(cd>0){sm.textContent=Math.ceil(cd/1000)+' s';sm.style.color='var(--mut)'}else{sm.textContent=k==='drop'?`${sp.troops} troops`:'ready';sm.style.color=''}
+  if(k==='heli'&&g.helis.length>=sp.max){sm.textContent=g.helis.length+' up';sm.style.color='var(--mut)'}
+  b.disabled=cd>0||(k==='drop'&&g.troops<1)||(k==='heli'&&g.helis.length>=sp.max);if(tool===k&&b.disabled)setTool('pan')}
+ placeSheets();
+}
+const bt=k=>document.querySelector(`#dock [data-tool=${k}]`);
+let lastPhase='',lastNight=0,lastCpWarn=0;
+function phaseEvents(){
+ if(g.phase===lastPhase&&g.night===lastNight)return;const was=lastPhase;lastPhase=g.phase;lastNight=g.night;
+ if(g.phase==='dusk'){const P=g.plan,k=P.kinds,extra=[k.runner&&'runners',k.brute&&'brutes',k.swimmer&&'swimmers',k.spitter&&'spitters',k.boss&&'HORDE BOSSES'].filter(Boolean);toast(`Wave ${g.night}: ${P.total} on ${P.beaches.map(x=>x.name).join(', ')}${extra.length?' · with '+extra.join(', '):''}`,'warn',4000)}
+ else if(g.phase==='dawn'){toast(`Wave ${g.night} cleared · +${g.lastIncome} gold${g.fronts.length?` · ${g.lastHeld} of ${g.fronts.length} lines held`:''}`,'good',4500);showPick()}
+ else if(g.phase==='day'&&was){$('#pick').hidden=true;toast(`Wave ${g.night} lands in ${Math.round(g.phaseLen/1000)} s. Build and upgrade, or press Send.`,'',4000)}
+ if(g.over)endScreen();
+}
+function showPick(){if(!g.offer)return;const row=$('#pickRow');row.innerHTML='';
+ for(const o of g.offer){const b=document.createElement('button');b.dataset.up=o.id;b.innerHTML=`<b></b><span></span>`;b.querySelector('b').textContent=o.name;b.querySelector('span').textContent=o.text;
+  b.addEventListener('click',()=>{if(ZF.pickUpgrade(g,o.id).ok){toast(o.name+': '+o.text,'good',3000);$('#pick').hidden=true}});row.appendChild(b)}
+ $('#pick').hidden=false}
+const starRow=(n,el)=>{el.textContent='';for(let k=1;k<=3;k++){const b=document.createElement(k<=n?'b':'i');b.textContent='★';el.appendChild(b)}};
+function endScreen(){running=false;$('#pick').hidden=true;const inf=Math.round(100*g.infectedCount/g.ownedTotal),pc=ZF.civsSaved(g);
+ $('#endTitle').textContent=g.won?'Pass: the town stands':g.lostWhy==='civs'?'Fail: the town is lost':'Fail: Command Post overrun';$('#endTitle').className=g.won?'win':'lose';
+ const st=C.stops.find(o=>o.map===g.map.id),where=g.level&&st?`${st.place} · Level ${g.level} · ${C.modes[g.mode].name}`:g.map.name;
+ $('#endSub').textContent=g.won?`${where} · all ${g.nights} waves`:`${where} · fell on wave ${g.night}`;
+ const stn=ZF.stars(g),em=$('#endMedal');em.hidden=!g.won;starRow(stn,em);
+ const ec=$('#endCivs');ec.textContent='';ec.appendChild(document.createTextNode('You protected '));const b=document.createElement('b');b.textContent=`${pc}%`;ec.appendChild(b);ec.appendChild(document.createTextNode(` of the civilians (${g.civs} of ${g.civTotal})`));
+ if(g.won&&g.level){const k=C.stops.indexOf(st),was=ZF.stopOpen(progress,k+1);ZF.record(progress,g);saveProgress();if(ALL&&!was&&C.stops[k+1])toast(`Next stop open: ${C.stops[k+1].place}`,'good',5000)}
+ $('#eLinesBox').hidden=!g.fronts.length;$('#eLines').textContent=ZF.held(g)+'%';
+ $('#eNights').textContent=g.stats.nightsSurvived;$('#eKills').textContent=g.stats.kills;$('#eBuilt').textContent=g.stats.built;$('#eTroops').textContent=g.stats.troopsLost;$('#eInf').textContent=inf+'%';
+ $('#end').hidden=false}
+const toastsEl=$('#toasts'),toastSeen=new Map();
+function toast(s,kind,ms,key){const now=performance.now();key=key||s;if(now-(toastSeen.get(key)||-1e9)<2000)return;toastSeen.set(key,now);
+ const d=document.createElement('div');d.textContent=s;if(kind)d.className=kind;toastsEl.appendChild(d);while(toastsEl.children.length>3)toastsEl.firstChild.remove();setTimeout(()=>d.remove(),ms||2500)}
+let hintTxt='';function hint(s){if(s!==hintTxt){hintTxt=s;$('#hint').textContent=s}}
+const HINT={drop:'Tap anywhere: a squad lands there, fights, then goes looking for the dead on its own.',heli:'Tap: a helicopter comes up for the whole run. It flies to the nearest crowd, works it, moves on. Up to three.',fire:'Tap to drop the fire bomb. The ground burns for ten seconds.',strike:'Tap to call an airstrike. It lands after a moment.',tank:'Tap: a tank column rolls out of the Command Post to that spot, then hunts.',boat:'Tap near the water: a gunboat comes in and shells the thickest crowd.',up:'Tap a placed unit to upgrade it. Three levels, paid in gold.',sell:'Tap a placed unit to remove it for half back.'};
+function toolHint(){const b=BUILD[buildType];hint(tool==='build'?`Tap a street or open ground to place a ${b.name}. Taken ground works too, but takes longer.`:HINT[tool]||(innerWidth<560?'Drag to look, pinch to zoom. Pick a unit below and tap the map.':'Drag to look, scroll to zoom. Keys 1–5 place units and drop troops, U upgrade, N send the wave, P pause.'))}
+
+// ---------- input: any drag looks around, a tap uses the tool ----------
+const pointers=new Map();let pinch=null;
+function setTool(t){tool=t;for(const b of document.querySelectorAll('#dock [data-tool]'))b.classList.toggle('on',b.dataset.tool===t||(t==='build'&&b.dataset.tool===buildType));cv.classList.toggle('aim',t!=='pan');toolHint();hudKey=''}
+function pickBuild(t){buildType=t;setTool(tool==='build'&&buildType===t?'build':'build')}
+for(const b of document.querySelectorAll('#dock [data-tool]'))b.addEventListener('click',()=>{const t=b.dataset.tool;if(MENU.includes(t)){if(tool==='build'&&buildType===t)setTool('pan');else pickBuild(t)}else setTool(tool===t?'pan':t)});
+$('#spd').addEventListener('click',()=>{speed=SPEEDS[(SPEEDS.indexOf(speed)+1)%SPEEDS.length];$('#spd').childNodes[1].textContent=speed+'×'});
+$('#pause').addEventListener('click',togglePause);
+$('#next').addEventListener('click',()=>{if(ZF.nextWave(g).ok){toast('Here they come.','warn',2000);hudKey=''}});
+function togglePause(){paused=!paused;$('#pause').childNodes[1].textContent=paused?'Play':'Pause';if(paused)toast('Paused','',1500)}
+const KEYS={1:'turret',2:'mortar',3:'mlrs',4:'garrison',5:'drop',h:'heli',g:'fire',a:'strike',t:'tank',b:'boat',u:'up',x:'sell'};
+addEventListener('keydown',e=>{if(!running)return;const k=e.key.toLowerCase();
+ if(KEYS[k]){const b=bt(KEYS[k]);if(b&&!b.hidden&&!b.disabled)b.click()}else if(k==='n')$('#next').click();else if(k==='escape')setTool('pan');else if(k==='p')togglePause()});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===2){drag=null;const [a,b]=[...pointers.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};return}
+ drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false,pan:e.button===1||e.button===2||tool==='pan'}});
+cv.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY}
+ if(pinch&&pointers.size===2){const [a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;zoomAt(d/pinch.d,mx,my);cam.x+=mx-pinch.mx;cam.y+=my-pinch.my;pinch={d,mx,my};return}
+ hoverT=tileAt(e.clientX,e.clientY);hoverF=tileF(e.clientX,e.clientY);
+ if(!drag)return;
+ if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>6)drag.moved=true;
+ if(drag.moved){cam.x+=e.clientX-drag.x;cam.y+=e.clientY-drag.y}drag.x=e.clientX;drag.y=e.clientY});
+const WHY={gold:'Not enough gold','not your land':'Not your land',infected:'That ground is taken: drop troops first',occupied:'Something’s already there','zombie there':'Something’s standing there',terrain:'Not on rock, water, woods or rooftops. Use streets and open ground.',unknown:'Can’t build that here'};
+function endPointer(e){pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;if(!drag)return;const d=drag;drag=null;if(!running||d.moved||d.pan)return;
+ const t=tileAt(e.clientX,e.clientY),f=tileF(e.clientX,e.clientY);if(t<0)return;
+ if(tool==='build'){const r=ZF.build(g,buildType,t);if(!r.ok)toast(WHY[r.why]||'Can’t build there','warn');else if(r.slow)toast(`Taken ground: ${BUILD[buildType].name} ready in ${Math.round(r.slow/1000)} s`,'warn',3500,'slow')}
+ else if(tool==='sell'){const r=ZF.sell(g,t);if(r.ok)toast(`+${r.back} gold`,'good')}
+ else if(tool==='up'){const r=ZF.upgrade(g,t);if(r.ok)toast(ZF.upgradeText(g,t),'good',3500);else toast({nothing:'Tap a placed unit to upgrade it',max:'Already level 3',gold:`Not enough gold (${ZF.upgradeCost(g,t)})`,building:'Still going up'}[r.why]||'Can’t upgrade that','warn')}
+ else if(SKILL_TOOLS.includes(tool)){const r=ZF.special(g,tool,f[0],f[1]);if(r.ok){toast({drop:`${r.troops} troops down`,heli:'Helicopter inbound',fire:'Fire bomb away',strike:'Airstrike inbound',tank:'Tank column rolling',boat:'Gunboat on station'}[tool],'good');setTool('pan')}
+  else toast({cooldown:'Still recharging',troops:'No troops in the pool yet',terrain:'Troops can’t land there','no water':'No water near there for a boat',locked:'Not at this level',full:'Three helicopters are already up'}[r.why]||'Can’t aim there','warn')}}
+cv.addEventListener('pointerup',endPointer);cv.addEventListener('pointercancel',endPointer);
+cv.addEventListener('pointerleave',()=>{hoverT=-1});
+
+// ---------- loop ----------
+function frame(now){
+ const dt=Math.min(100,now-lastFrame);lastFrame=now;
+ if(running&&!paused&&!(g.offer&&!$('#pick').hidden)){const t0=performance.now();ZF.step(g,dt*speed);simMs=simMs*.9+(performance.now()-t0)*.1}
+ pullFx(now);phaseEvents();
+ if(g.phase==='dawn'&&!g.offer&&!$('#pick').hidden)$('#pick').hidden=true;
+ if(g.cpHp<g.cpMax*.5&&now-lastCpWarn>8000){lastCpWarn=now;toast('Command Post under attack!','warn',3000)}
+ draw(now);hud();
+ requestAnimationFrame(frame)}
+
+function newGame(s){seed=s>>>0||((Math.random()*2**31)|0)+1;g=ZF.createGame({map:mapId,seed,nights:+qs.get('nights')||undefined,level:level||undefined,mode});W=g.W;H=g.H;
+ shots=[];splats=[];flashes=[];blasts=[];spits=[];floats=[];rings=[];lastPhase='';lastNight=0;hudKey='';$('#pick').hidden=true;
+ bakeTerrain();const c=g.map.cp,small=innerWidth<560;
+ const near=g.beaches.slice().sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))[0];
+ const fx=near?(c.x*.6+near.x*.4):c.x,fy=near?(c.y*.6+near.y*.4):c.y;focus(fx,fy,g.map.route?(small?2.6:1):small?2.2:1.15);setTool('pan');
+ document.title=`ZombieFront · ${g.map.name}`;{const st=stopK>=0?STOPS[stopK]:null,mn=$('#mapName');mn.textContent=st?st.place:g.map.name;const sm=document.createElement('small');sm.textContent=st?`${g.map.name} · Level ${g.level} · ${ZF.CAMPAIGN.modes[g.mode].name}`:`Skirmish · ${g.nights} waves`;mn.appendChild(sm)}
+ window.game=g}
+// ---------- main menu and campaign: the road west ----------
+const VERSION='0.4.0';
+const ALL=!!qs.get('all');   // the road is one playable stop until the bridge and the city maps exist: ?all=1 opens them all for testing
+const C=ZF.CAMPAIGN,STOPS=C.stops;let progress={},stopK=-1,panel='pHome';
+try{progress=JSON.parse(localStorage.getItem('zf.progress')||'{}')||{}}catch(e){progress={}}
+function saveProgress(){try{localStorage.setItem('zf.progress',JSON.stringify(progress))}catch(e){}}
+const best=(map,lv)=>{const o=(progress[map]||{})[lv];let b=null;if(o)for(const m in o)if(!b||(o[m].stars||0)>(b.stars||0))b=o[m];return b};
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const starsEl=n=>{const e=el('span','stars s'+n);for(let k=1;k<=3;k++)e.appendChild(el(k<=n?'b':'i','','★'));return e};
+const playable=k=>ALL||k===0;   // which stops can be played right now
+const stopOpen=k=>playable(k)&&ZF.stopOpen(progress,k);
+function show(id){panel=id;for(const p of document.querySelectorAll('#start .mp'))p.hidden=p.id!==id;$('#start').scrollTop=0}
+for(const b of document.querySelectorAll('#start .back[data-back]'))b.addEventListener('click',()=>show(b.dataset.back));
+$('#dBack').addEventListener('click',()=>show(stopK>=0?'pCamp':'pFree'));
+$('#mCamp').addEventListener('click',()=>{renderCamp();show('pCamp')});
+$('#mFree').addEventListener('click',()=>show('pFree'));
+$('#mHow').addEventListener('click',()=>show('pHow'));
+$('#mSet').addEventListener('click',()=>show('pSet'));
+$('#wipe').addEventListener('click',()=>{progress={};saveProgress();renderCamp();toast('Campaign progress wiped.','warn')});
+$('#ver').textContent=`v${VERSION} · ${C.name.toLowerCase()}`;$('#startSub').textContent=C.story;
+function renderCamp(){
+ const open=STOPS.map((o,k)=>stopOpen(k));
+ const list=$('#stops');list.textContent='';
+ STOPS.forEach((o,k)=>{const b=el('button',k===stopK?'on':'');b.dataset.stop=k;b.dataset.n=k+1;b.disabled=!open[k];b.appendChild(el('b','',o.place));
+  const d=el('span','dots');for(let lv=1;lv<=C.levels.length;lv++){const r=best(o.map,lv);d.appendChild(starsEl(r?r.stars:0))}b.appendChild(d);
+  b.appendChild(el('i','',open[k]?`${k+1} · ${o.kind} · ${o.size}`:playable(k)?`${k+1} · Locked`:`${k+1} · ${o.kind} · Soon`));b.addEventListener('click',()=>pickStop(k));list.appendChild(b)});
+ let done=0;STOPS.forEach(o=>{if(best(o.map,1))done++});$('#mCampSub').textContent=`${done}/${STOPS.length} stops`;
+ const camp=stopK>=0,st=STOPS[stopK],m=ZF.MAPS[mapId];
+ $('#dHead').textContent=camp?`Stop ${stopK+1} of ${STOPS.length}`:'Free play';
+ $('#dPlace').textContent=camp?st.place:m.name;$('#dKind').textContent=camp?`${m.name===st.kind?'':m.name+' · '}${st.kind} · ${st.size}`:`Skirmish · ${m.kind} · 7 waves`;$('#dBlurb').textContent=m.blurb;
+ const dl=$('#dLines');dl.textContent='';(m.fronts||[]).forEach((f,k)=>{const s=el('span');s.appendChild(el('b','',`${k+1} `));s.appendChild(document.createTextNode(f.name+(f.ways?` · ${f.ways} ${f.ways===1?'way':'ways'} through`:'')));dl.appendChild(s)});
+ const lv=$('#levels');lv.textContent='';lv.hidden=!camp;$('#modes').hidden=!camp;
+ if(camp)C.levels.forEach((L,i)=>{const n=i+1,ok=ZF.levelOpen(progress,stopK,n),r=best(st.map,n),b=el('button',n===level?'on':'');b.dataset.level=n;b.disabled=!ok;b.appendChild(starsEl(r?r.stars:0));b.appendChild(el('span','',`Level ${n} · ${L.nights} waves · ${L.skills.map(k=>ZF.SPECIALS[k].name.toLowerCase()).join(', ')}`));
+  b.appendChild(el('span','r',!ok?'locked':r?`${r.civs}% protected`:'not cleared'));b.addEventListener('click',()=>{level=n;renderCamp();newGame(+qs.get('seed')||0)});lv.appendChild(b)});
+ const mo=$('#modes');mo.textContent='';for(const id in C.modes){const b=el('button',id===mode?'on':'',C.modes[id].name);b.dataset.mode=id;b.addEventListener('click',()=>{mode=id;renderCamp();newGame(+qs.get('seed')||0)});mo.appendChild(b)}
+ for(const o of document.querySelectorAll('#maps button'))o.classList.toggle('on',!camp&&o.dataset.map===mapId);
+}
+function pickStop(k,quiet){if(!stopOpen(k))return;stopK=k;mapId=STOPS[k].map;level=1;for(let n=1;n<=C.levels.length;n++)if(ZF.levelOpen(progress,k,n)){level=n;if(!best(mapId,n))break}renderCamp();newGame(+qs.get('seed')||0);if(!quiet)show('pDetail')}
+// free play: every map as a skirmish
+for(const id of ZF.MAP_IDS){const m=ZF.MAPS[id],b=document.createElement('button');b.dataset.map=id;b.innerHTML='<b></b><i></i><span></span>';b.querySelector('b').textContent=m.name;b.querySelector('i').textContent=m.kind;b.querySelector('span').textContent=m.blurb;
+ b.addEventListener('click',()=>{mapId=id;stopK=-1;level=0;renderCamp();newGame(+qs.get('seed')||0);show('pDetail')});$('#maps').appendChild(b)}
+$('#go').addEventListener('click',()=>{$('#start').hidden=true;running=true;const P=g.plan;toast(`Wave 1 lands on ${P.beaches.map(x=>x.name).join(" and ")} in ${Math.round(g.phaseLen/1000)} s. Place your units, then press Send to bring it early.`,"",5000)});
+
+// ---------- the globe: a wireframe earth with the road across it. Land from Natural Earth 1:110m, simplified ----------
+const LAND=[[-45.2,-78,-43.9,-78.5,-43.3,-80,-54.2,-80.6,-48.7,-78],[-68.5,-71,-68.8,-72.2,-71.1,-72.5,-75,-71.7,-72.1,-71.2,-71.7,-69.5,-70.3,-68.9],[-180,-84.7,-170,-83.9,-158.1,-85.4,-143.1,-85,-153.6,-83.7,-152.9,-82,-156.8,-81.1,-150.6,-81.3,-146.4,-80.3,-155.3,-79.1,-158.1,-78,-158.4,-76.9,-151.3,-77.4,-146.1,-76.5,-146.2,-75.4,-144.9,-75.2,-113.9,-73.7,-112.3,-74.7,-107.6,-75.2,-100.1,-74.9,-102.5,-74.1,-103.7,-72.6,-96.3,-73.6,-90.1,-73.3,-89.2,-72.6,-76.2,-74,-68.9,-73,-67.1,-72,-68.5,-69.7,-67.3,-66.9,-57.8,-63.3,-57.2,-63.5,-62,-64.8,-62.1,-66.2,-65.7,-68,-61.8,-70.7,-60.8,-73.7,-70.6,-76.6,-77.2,-76.7,-73.7,-77.9,-77.9,-78.4,-78,-79.2,-58.2,-83.2,-49.8,-81.7,-42.8,-82.1,-28.6,-80.3,-29.7,-79.3,-35.6,-79.5,-35.8,-78.3,-17.5,-75.1,-15.7,-74.5,-16.5,-73.9,-15.4,-73.1,-10.3,-71.3,-7.4,-71.7,-6.9,-70.9,-0.2,-71.6,7.7,-69.9,10.8,-70.8,13.4,-70,27.1,-70.5,33.9,-68.5,38.6,-69.8,54.5,-65.8,61.4,-68,68.9,-67.9,69.7,-69.2,67.8,-70.3,69.1,-70.7,67.9,-71.9,69.9,-72.3,73.9,-69.9,88,-66.2,89.7,-67.1,95.8,-67.4,99.7,-67.2,102.8,-65.6,106.2,-66.9,113.6,-65.9,119.8,-67.3,134.8,-66.2,135.1,-65.3,137.5,-67,145.5,-66.9,148.8,-68.4,154.3,-68.6,161.6,-70.6,171.2,-71.7,169.3,-73.7,166.1,-74.4,163.6,-76.2,164.7,-78.2,167,-78.8,161.8,-79.2,159.8,-80.9,169.4,-83.8,178.3,-84.5],[-67.8,-53.8,-65.1,-54.7,-69.2,-55.5,-74.7,-52.8,-71.1,-54.1,-69.3,-52.5],[145.4,-40.8,148.3,-40.9,147.9,-43.2,146,-43.5,144.7,-41.2],[173,-40.9,174.2,-41.3,173.1,-43.9,171.5,-44.2,169.3,-46.6,166.7,-46.2,167,-45.1],[174.6,-36.2,176.8,-37.9,178.5,-37.7,175.2,-41.7,174.9,-39.9,173.8,-39.5,174.7,-37.4,172.6,-34.5],[50.1,-13.6,50.4,-15.7,49.7,-15.7,47.1,-24.9,45.4,-25.6,44,-25,43.3,-22.1,44.4,-20.1,44.4,-16.2,47.7,-14.6,49.2,-12],[143.6,-13.8,145.4,-15,146.4,-19,148.8,-20.4,153.1,-26.1,153.1,-30.9,150,-37.4,146.3,-39,145,-37.9,143.6,-38.8,140.6,-38,139.6,-36.1,138.1,-35.6,138.2,-34.4,136.8,-35.3,137.8,-32.9,136,-34.9,134.3,-32.6,131.3,-31.5,126.1,-32.2,123.7,-33.9,119.9,-34,118,-35.1,115,-34.2,115.7,-31.6,113.3,-26.1,114.2,-26.3,113.4,-24.4,114.1,-21.8,114.2,-22.5,116.7,-20.7,120.9,-19.7,125.7,-14.2,127.1,-13.8,129.6,-15,130.6,-12.5,132.6,-12.1,132.4,-11.1,136.5,-11.9,135.5,-15,140.2,-17.7,142.5,-10.7],[108.6,-6.8,110.8,-6.5,115.7,-8.4,105.4,-6.9,106.1,-5.9],[152,-5.5,150.2,-6.3,148.3,-5.7,150.8,-5.5,151.5,-4.2,152.3,-4.3],[134.1,-1.2,135.5,-3.4,138.3,-1.7,144.6,-3.9,147.6,-6.1,147.2,-7.4,150.7,-10.6,147.9,-10.1,144.7,-7.6,142.6,-9.3,137.6,-8.4,138.7,-7.3,137.9,-5.4,133.7,-3.5,133,-4.1,132,-2.8,133.7,-2.2,130.5,-0.9,132.4,-0.4],[125.2,1.4,123.7,0.2,120.2,0.2,120.9,-1.4,123.3,-0.6,121.5,-1.9,123.2,-5.3,122.2,-5.3,122.7,-4.5,121.5,-4.6,121,-2.6,120.3,-2.9,120.4,-5.5,119.4,-5.4,118.8,-2.8,120,0.6],[105.8,-5.9,102.6,-4.2,95.3,5.5,97.5,5.2,103.8,0.1,103.4,-0.7,106.1,-3.1],[117.9,1.8,119,0.9,117.8,0.8,116.1,-4,110.2,-2.9,109.1,-0.5,109.7,2,111.2,1.9,113,3.1,116.7,6.9,119.2,5.4,117.3,3.2],[126.4,8.4,125.4,5.6,123.6,7.8,121.9,7.2,123.5,8.7,125.5,9,125.4,9.8],[125.5,12.2,125.8,11,125,11.3,124.8,10.1,124.3,12.6],[121.3,18.5,122.2,18.5,122.5,17.1,121.7,14.3,124,13.8,124.1,12.5,120.6,13.9,121,14.5,120.1,15,119.9,16.4],[-72.6,19.9,-68.3,18.6,-71.4,17.6,-74.5,18.3,-72.3,18.7,-73.4,19.6],[-79.7,22.8,-74.2,20.3,-77.8,19.9,-77.1,20.4,-78.7,21.6,-81.8,22.6,-85,21.9,-82.3,23.2],[141,37.1,140.3,35.1,135.8,33.5,135.1,34.6,131,33.9,132,33.1,131.3,31.5,130.2,31.4,129.4,33.3,132.6,35.4,135.7,35.5,136.7,37.3,137.4,36.8,139.4,38.2,139.9,40.6,141.4,41.4,141.9,39.2],[143.9,44.2,145.3,44.4,145.5,43.3,140,41.6,142,45.6],[-56.1,50.7,-56.8,49.8,-53.5,49.2,-53.1,46.7,-54.2,46.8,-54.2,47.8,-55.4,46.9,-59.3,47.6,-57.4,50.7,-55.4,51.6],[-132.7,54,-131.7,54.1,-132.1,53,-131.2,52.2,-133.1,53.4],[143.6,50.7,144.7,49,143.2,49.3,142.6,47.9,143.5,46.1,142.7,46.7,142.1,46,142.2,54.2],[-6.8,52.3,-10,51.8,-9.2,52.9,-9.7,53.9,-6.7,55.2,-5.7,54.6],[-3,58.6,-4.1,57.6,-2,57.7,-3.1,56,1.7,52.7,1.4,51.3,-5.2,50,-3.4,51.4,-5.3,52,-4.2,52.3,-4.6,53.5,-2.9,54,-4.8,54.8,-5,55.8,-5.6,55.3,-6.2,56.8,-5,58.6],[-14.5,66.5,-13.6,65.1,-18.7,63.5,-22.8,64,-21.8,64.4,-24,64.9,-22.2,65.4,-24.3,65.6,-22.1,66.4,-20.6,65.7],[-180,69,-174.3,66.3,-174.6,67.1,-171.9,66.9,-169.9,66,-172.5,65.4,-173,64.3,-179.9,65.9,-180,65,180,65,177.4,64.6,179.2,62.3,173.7,61.7,170.3,59.9,168.9,60.6,163.5,59.9,162,58.2,163.2,57.6,162.1,54.9,160.4,54.3,160,53.2,158.5,53,156.8,51,155.4,55.4,155.9,56.8,163.7,61.1,164.5,62.6,160.1,60.5,159.3,61.8,156.7,61.4,154.2,59.8,155,59.1,142.2,59,135.1,54.7,138.2,53.8,139.9,54.2,141.4,52.2,140.1,48.4,138.2,46.3,134.9,43.4,132.3,43.3,127.5,39.8,129.5,36.8,129.1,35.1,126.5,34.4,126.1,36.7,126.9,36.9,124.7,38.1,125.3,39.6,121.1,38.9,122.2,40.4,121.6,40.9,118,39.2,117.5,38.7,118.9,37.4,122.4,37.5,119.2,34.9,121.9,31.7,121.7,28.2,118.7,24.5,115.9,22.8,110.8,21.4,110.4,20.3,108.5,21.7,105.9,19.8,109.3,13.4,109.2,11.7,105.2,8.6,105.1,9.9,100.1,13.4,99.2,9.2,103,5.5,104.2,1.3,101.4,2.8,100.1,6.5,98.5,8.4,98.3,7.8,98.8,11.4,97.2,16.9,95.4,15.7,94.2,16,94.3,18.2,91.4,22.8,87,21.5,86.5,20.2,80.3,15.9,79.9,10.4,77.5,8,73.5,16,72.6,21.4,70.5,20.9,66.4,25.4,57.4,25.7,56.5,27.1,54.7,26.5,51.5,27.9,50.1,30.1,48,30,50.8,24.8,51.6,25.8,51.8,24,54,24.1,56.4,26.4,56.8,24.2,59.8,22.3,57.7,18.9,55.3,17.2,48.7,14,43.5,12.6,42.7,16.8,39.1,21.3,38.5,23.7,34.6,28.1,34.9,29.5,33.9,27.6,32.4,29.9,35.5,23.1,36.9,22,37.5,18.6,43.3,12.4,42.7,11.7,44.6,10.4,51.1,12,51,10.6,47.7,4.2,40.3,-2.6,39.2,-4.7,38.8,-6.5,40.5,-10.8,40.8,-14.7,39.5,-16.7,34.8,-19.8,35.5,-24.1,32.6,-25.7,32.2,-28.8,28.2,-32.8,19.6,-34.8,18.2,-33.9,18.2,-31.7,15.2,-27.1,14.3,-22.1,11.8,-18.1,13.7,-10.7,11.9,-5,8.8,-1.1,9.4,3.7,8.5,4.8,5.9,4.3,4.3,6.3,-2,4.7,-9,4.8,-12.4,7.3,-16.6,12.2,-17.6,14.7,-16.1,18.1,-17,21.9,-14.4,26.3,-9.6,29.9,-9.3,32.6,-5.9,35.8,-2.2,35.2,1.5,36.6,9.5,37.4,11.1,36.9,10.3,33.8,19.1,30.3,20.1,32.2,21.5,32.8,28.9,30.9,31,31.6,33.8,31,36,34.6,36.2,36.7,27.6,36.7,26.2,39.5,29.2,41.2,33.5,42,38.3,40.9,41.7,42,36.7,45.2,39.1,47.3,35,46.3,36.3,45.1,33.9,44.4,32.5,45.3,33.3,46.1,30.7,46.6,27.7,42.6,28.8,41.1,22.6,40.3,24,37.7,23.1,37.9,23.2,36.4,22.5,36.4,19.4,40.3,19.5,41.7,13.1,45.7,12.3,45.4,12.6,44.1,18.5,40.2,16.9,40.4,17.1,38.9,16.1,38,15.4,40,8.9,44.4,6.5,43.1,3.1,43.1,3,41.9,0.8,41,0.1,38.7,-2.1,36.7,-5.4,35.9,-6.5,36.9,-8.9,36.9,-9.4,43,-1.4,44,-1.2,46,-4.6,48.7,-1.6,48.6,-1.9,49.8,1.3,50.1,4.7,53.1,8.1,53.5,8.8,54,8.5,57.1,10.6,57.7,10.9,56.5,9.6,55.5,10.9,54,19.7,54.4,21.3,55.2,21.6,57.4,24.1,57,24.4,58.4,23.3,59.2,29.1,60,22.9,59.8,21.3,60.7,21.5,63.2,25.4,65.1,22.2,65.7,21.4,64.4,17.8,62.7,17.1,61.3,18.8,60.1,16.8,58.7,15.9,56.1,12.9,55.4,10.4,59.5,8.4,58.3,5.7,58.6,5,62,5.9,62.6,19.2,69.8,24.5,71,28.2,71.2,31.3,70.5,30,70.2,31.1,69.6,36.5,69.1,41.1,67.5,41.1,66.8,38.4,66,33.2,66.6,34.8,65.9,34.9,64.4,37,63.9,36.5,64.8,37.2,65.1,39.6,64.5,40.4,64.8,39.8,65.5,42.1,66.5,44,66.1,44.5,66.8,43.5,68.6,46.3,68.2,46.8,67.7,45.6,67,46.3,66.7,53.7,68.9,54.5,68.8,53.5,68.2,58.8,68.9,59.9,68.3,61.1,68.9,60,69.5,60.6,69.9,68.5,68.1,69.2,68.6,66.9,69.5,66.7,71,69.2,72.8,72.6,72.8,71.8,71.4,72.8,70.4,72.6,69,73.7,68.4,71.3,66.3,72.4,66.2,75.1,67.8,74.9,69,73.6,69.6,74.4,70.6,73.1,71.4,74.9,72.1,74.7,72.8,75.7,72.3,75.3,71.3,76.4,71.2,75.9,71.9,77.6,72.3,81.5,71.7,80.5,73.6,86.8,73.9,86,74.5,87.2,75.1,100.8,76.4,104.4,77.7,107.2,76.5,114.1,75.8,109.4,74.2,123.2,73,123.3,73.7,127,73.6,131.3,70.8,132.3,71.8,139.9,71.5,139.1,72.4,140.5,72.8,149.5,72.2,153,70.8,159,70.9,160.9,69.4,167.8,69.6,169.6,68.7,170.8,69,170.5,70.1,178.6,69.4],[-90.5,69.5,-90.5,68.5,-89.2,69.3,-87.3,67.2,-85.5,69.9,-82.6,69.7,-81.3,69.2,-82,68.1,-81.3,67.6,-83.3,66.4,-85.8,66.6,-87.3,64.8,-93.2,62,-94.7,58.9,-93.2,58.8,-92.3,57.1,-82.3,55.1,-82.1,53.3,-79.9,51.2,-78.6,52.6,-79.8,54.7,-76.5,56.5,-78.5,58.8,-77.3,59.9,-78.1,62.3,-73.8,62.4,-69.6,61.1,-69.3,59,-67.7,58.2,-64.6,60.3,-61.4,57,-61.8,56.3,-57.3,54.6,-55.7,52.1,-60,50.2,-66.4,50.2,-71.1,46.8,-65.1,49.2,-64.2,48.7,-65.1,48.1,-64.5,46.2,-61.5,45.9,-60.5,47,-59.8,45.9,-65.4,43.5,-66.2,44.5,-64.4,45.3,-67.1,45.1,-70.7,43,-70,41.6,-73.7,40.9,-71.9,40.9,-74,40.8,-74.9,38.9,-75.5,39.5,-75.1,38.4,-75.9,37.2,-76.4,39.1,-76.3,38.1,-77,38.2,-75.7,35.6,-81.3,31.4,-80.4,25.2,-81.7,25.9,-84.1,30.1,-89.2,30.3,-89.2,29.3,-90.2,29.1,-93.8,29.7,-96.6,28.3,-97.9,22.4,-96.3,19.3,-94.4,18.1,-92,18.7,-90.8,19.3,-90.3,21,-87.1,21.5,-88.9,15.9,-83.4,15.3,-83.8,11.1,-81.4,8.8,-79.6,9.6,-76.8,8.6,-74.9,11.1,-71.8,12.4,-71.1,12.1,-71.9,11.4,-71.7,9.1,-71.4,11,-69.9,12.2,-68.2,10.6,-61.9,10.7,-62.4,9.9,-57.1,6,-54,5.8,-51.3,4.2,-50,1.7,-50.4,-0.1,-48.6,-0.2,-48.6,-1.2,-47.8,-0.6,-44.9,-1.6,-44.6,-2.7,-40,-2.9,-35.6,-5.1,-34.7,-7.3,-35.1,-9,-38.7,-13.1,-39.3,-17.9,-40.9,-21.9,-47.6,-24.9,-48.9,-28.7,-53.8,-34.4,-56.2,-34.9,-58.4,-33.9,-56.8,-36.9,-59.2,-38.7,-62.3,-38.8,-62.7,-41,-65.1,-41.1,-65,-42.1,-63.5,-42.6,-65.2,-43.5,-65.6,-45,-67.3,-45.6,-67.6,-46.3,-65.6,-47.2,-66,-48.1,-69.1,-50.7,-68.2,-52.4,-70.8,-52.9,-71,-53.8,-74.9,-52.3,-75.6,-48.7,-74.1,-46.9,-75.6,-46.6,-74.4,-44.1,-73.2,-44.5,-72.7,-42.4,-74.3,-43.2,-73.2,-39.3,-73.6,-37.2,-71.4,-32.4,-70.2,-19.8,-71.5,-17.4,-76,-14.6,-79.8,-7.2,-81.3,-6.1,-81.4,-4.7,-79.8,-2.7,-81,-2.2,-80.9,-1.1,-77.1,3.8,-78.2,8.3,-79.6,8.9,-80.9,7.2,-85.7,9.9,-87.5,13.3,-91.2,13.9,-94.7,16.2,-96.6,15.7,-103.5,18.3,-105.5,19.9,-106,22.8,-112.2,29,-113.1,31.2,-114.8,31.8,-114.7,30.2,-109.4,23.2,-110,22.8,-112.2,24.7,-112.3,26,-115.1,27.7,-114.2,28.6,-117.3,33,-120.6,34.6,-124.4,40.3,-123.9,45.5,-124.7,48.2,-122.6,47.1,-122.8,49,-127.4,50.8,-127.8,52.3,-134.1,58.1,-147.1,60.9,-151.7,59.2,-150.6,61.3,-158.4,56,-164.8,54.4,-157.7,57.6,-157,58.9,-162,58.7,-161.9,59.6,-163.8,59.8,-166.1,61.5,-164.6,63.1,-160.8,63.8,-161.5,64.4,-160.8,64.8,-165,64.4,-168.1,65.7,-164.5,66.6,-161.7,66.1,-166.8,68.4,-156.6,71.4,-136.5,68.9,-128.1,70.5,-125.8,69.5,-121.5,69.8,-113.9,68.4,-115.3,67.9,-108.9,67.4,-107.8,67.9,-108.8,68.3,-108.2,68.7,-106.1,68.8,-101.5,67.6,-97.7,68.6,-96.1,68.2,-96.1,67.3,-94.2,69.1,-96.5,70.1,-95.2,71.9,-91.5,70.2,-92.4,69.7],[-114.2,73.1,-114.7,72.7,-109.9,73,-108.2,71.7,-108.4,73.1,-106.5,73.1,-104.5,71,-101,70,-102.7,69.5,-102.4,68.8,-113.3,68.5,-117.3,70,-112.4,70.4,-117.9,70.5,-118.4,70.9,-116.1,71.3,-119.4,71.6,-117.9,72.7],[-86.6,73.2,-85.8,72.5,-82.3,73.8,-80.8,72.1,-77.8,72.8,-74.1,71.3,-72.2,71.6,-67,69.2,-68.8,68.7,-61.9,66.9,-63.9,65,-68,66.3,-64.7,63.4,-65,62.7,-68.8,63.7,-66.2,61.9,-74.8,64.7,-77.7,64.2,-78.6,64.6,-77.9,65.3,-74,65.5,-72.9,67.7,-79,70.2,-84.9,70,-89.9,71.2,-89.4,73.1,-85.8,73.8],[-100.4,73.8,-97.4,73.8,-98.1,73,-96.5,72.6,-96.7,71.7,-99.3,71.4,-102.5,72.5,-100.4,72.7,-101.5,73.4],[-120.5,71.4,-123.1,70.9,-125.9,71.9,-123.9,73.7,-124.9,74.3,-115.5,73.5],[145.1,75.6,144.3,74.8,139,74.6,137,75.3,138.8,76.1],[-98.5,76.7,-97.7,76.3,-98.2,75,-102.5,75.6,-102.6,76.3],[-108.2,76.2,-105.7,75.5,-112.2,74.4,-113.9,74.7,-111.8,75.2,-117.7,75.2,-115.4,76.5,-109.1,75.5,-110.5,76.4],[57.5,70.7,53.7,70.8,51.5,72,55.6,75.1,68.9,76.5,58.5,74.3,55.4,72.4],[-94.7,77.1,-89.2,75.6,-81.1,75.7,-79.8,74.9,-89.8,74.5,-97.1,76.8],[99.9,78.9,95,79,91.2,80.3,95.9,81.3,100.2,79.8],[-87,79.7,-85.8,79.3,-90.8,78.2,-96.7,80.2,-92.4,81.3],[-68.5,83.1,-61.9,82.6,-67.7,81.5,-65.5,81.5,-71.2,79.8,-76.9,79.3,-75.4,78.5,-79.8,77.2,-77.9,76.8,-80.6,76.2,-89.5,76.5,-87.8,77.2,-88.3,77.9,-85,77.5,-88,78.4,-85.1,79.3,-86.9,80.3,-81.8,80.5,-87.6,80.5,-91.6,81.9],[-27.1,83.5,-20.8,82.7,-31.9,82.2,-22.1,81.7,-23.2,81.2,-15.8,81.9,-12.2,81.3,-20,80.2,-17.7,80.1,-19.7,78.8,-19.7,77.6,-18.5,77,-21.7,76.6,-19.8,76.1,-19.6,75.2,-20.7,75.2,-19.4,74.3,-23.6,73.3,-22.3,72.2,-24.8,72.3,-21.8,70.7,-25.5,71.4,-25.2,70.8,-26.4,70.2,-22.3,70.1,-39.8,65.5,-42.8,62.7,-43.4,60.1,-48.3,60.9,-51.6,63.6,-54,67.2,-50.9,69.9,-54.7,69.6,-54.4,70.8,-51.4,70.6,-55.8,71.7,-54.7,72.6,-58.6,75.5,-68.5,76.1,-71.4,77,-66.8,77.4,-73.3,78,-65.7,79.4,-68,80.1,-62.2,81.3,-62.6,81.8,-50.4,82.4,-44.5,81.7,-46.8,82.6]];
+const gcv=$('#globe'),gcx=gcv.getContext('2d');
+const RAD=Math.PI/180;
+function globeStops(){return STOPS.map((o,k)=>({place:o.place,lon:o.lon,lat:o.lat,open:stopOpen(k),done:!!best(o.map,1),current:k===stopK}))}
+function drawGlobe(t){
+ const dpr=Math.min(2,devicePixelRatio||1),w=gcv.clientWidth,h=gcv.clientHeight;if(!w||!h)return;
+ if(gcv.width!==Math.round(w*dpr)||gcv.height!==Math.round(h*dpr)){gcv.width=Math.round(w*dpr);gcv.height=Math.round(h*dpr)}
+ const c=gcx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+ const R=Math.min(w,h)*0.44,cxp=w/2,cyp=h/2;
+ const lon0=(-96+20*Math.sin(t/11000))*RAD,lat0=(30+5*Math.sin(t/17000))*RAD,sl0=Math.sin(lat0),cl0=Math.cos(lat0);
+ // orthographic projection; z>0 faces us. Points behind are pushed to the limb so filled land keeps its shape
+ const P=(lon,lat)=>{const la=lat*RAD,lo=lon*RAD-lon0,sl=Math.sin(la),cl=Math.cos(la),x=cl*Math.sin(lo),y=cl0*sl-sl0*cl*Math.cos(lo),z=sl0*sl+cl0*cl*Math.cos(lo);return[x,y,z]};
+ const S=(p)=>{let[x,y,z]=p;if(z<0){const d=Math.hypot(x,y)||1;x/=d;y/=d}return[cxp+x*R,cyp-y*R,z]};
+ c.save();c.beginPath();c.arc(cxp,cyp,R,0,Math.PI*2);c.fillStyle='#0c130e';c.fill();c.clip();
+ // graticule
+ c.lineWidth=1;c.strokeStyle='#1a2a1f';
+ for(let la=-75;la<=75;la+=15){c.beginPath();let pen=false;for(let lo=-180;lo<=180;lo+=3){const p=P(lo,la);if(p[2]<=0){pen=false;continue}const[x,y]=S(p);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke()}
+ for(let lo=-180;lo<180;lo+=15){c.beginPath();let pen=false;for(let la=-90;la<=90;la+=3){const p=P(lo,la);if(p[2]<=0){pen=false;continue}const[x,y]=S(p);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke()}
+ // land
+ c.fillStyle='#18231b';c.strokeStyle='#4f7a56';c.lineWidth=1.1;c.lineJoin='round';
+ for(const ring of LAND){let any=false;for(let i=0;i<ring.length;i+=2)if(P(ring[i],ring[i+1])[2]>-0.1){any=true;break}if(!any)continue;
+  c.beginPath();for(let i=0;i<ring.length;i+=2){const[x,y]=S(P(ring[i],ring[i+1]));i?c.lineTo(x,y):c.moveTo(x,y)}c.closePath();c.fill();
+  c.beginPath();let pen=false;for(let i=0;i<ring.length;i+=2){const p=P(ring[i],ring[i+1]);if(p[2]<0){pen=false;continue}const[x,y]=S(p);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke()}
+ // the road: east to west, lit as far as you have cleared
+ const st=globeStops(),last=st.map(s=>s.open).lastIndexOf(true);
+ const road=(a,b,n)=>{const out=[];for(let i=0;i<=n;i++){const u=i/n;out.push(P(a.lon+(b.lon-a.lon)*u,a.lat+(b.lat-a.lat)*u))}return out};
+ for(let k=0;k<st.length-1;k++){const lit=k<last;c.beginPath();c.setLineDash(lit?[]:[3,5]);c.strokeStyle=lit?'#b9f55c':'#3a4a3f';c.lineWidth=lit?2:1.5;let pen=false;for(const p of road(st[k],st[k+1],8)){if(p[2]<0){pen=false;continue}const[x,y]=S(p);pen?c.lineTo(x,y):c.moveTo(x,y);pen=true}c.stroke()}
+ c.setLineDash([]);
+ st.forEach((s,k)=>{const p=P(s.lon,s.lat);if(p[2]<0)return;const[x,y]=S(p),col=s.done?'#b9f55c':s.open?'#ffd34d':'#4a5a4f';
+  if(s.current){const r=7+2*Math.sin(t/300);c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.strokeStyle=col;c.lineWidth=1.5;c.stroke();c.beginPath();c.moveTo(x-r-5,y);c.lineTo(x-r+1,y);c.moveTo(x+r-1,y);c.lineTo(x+r+5,y);c.moveTo(x,y-r-5);c.lineTo(x,y-r+1);c.moveTo(x,y+r-1);c.lineTo(x,y+r+5);c.stroke()}
+  c.beginPath();c.arc(x,y,s.current?3.5:2.6,0,Math.PI*2);c.fillStyle=col;c.fill()});
+ c.restore();
+ // limb glow and the utopia marker text
+ c.beginPath();c.arc(cxp,cyp,R,0,Math.PI*2);c.strokeStyle='#2c4432';c.lineWidth=1.5;c.stroke();
+ // the two ends of the road, named where they are
+ c.font="800 11px 'Barlow Condensed', sans-serif";c.fillStyle='#8a9c90';
+ {const a=P(st[0].lon,st[0].lat);if(a[2]>0.05){const[x,y]=S(a);c.textAlign='left';c.fillText('THE DEAD CAME ASHORE',x+12,y+4)}
+  const z=P(st[st.length-1].lon,st[st.length-1].lat);if(z[2]>0.05){const[x,y]=S(z);c.textAlign='right';c.fillText('THEIR UTOPIA',x-10,y-8)}}
+}
+function globeLoop(t){if(!$('#start').hidden)drawGlobe(t);requestAnimationFrame(globeLoop)}requestAnimationFrame(globeLoop);
+$('#again').addEventListener('click',()=>{$('#end').hidden=true;newGame();running=true;paused=false;$('#pause').childNodes[1].textContent='Pause'});
+$('#toCamp').addEventListener('click',()=>{$('#end').hidden=true;$('#start').hidden=false;paused=false;$('#pause').childNodes[1].textContent='Pause';if(stopK>=0)pickStop(stopK);else{renderCamp();newGame();show('pDetail')}});
+// map style picker: swatches from each palette; picking one rebakes the map
+{const row=$('#styles');for(const id in STYLES){const S2=STYLES[id],b=document.createElement('button');b.dataset.style=id;b.className=id===styleId?'on':'';const sw=document.createElement('i');sw.style.setProperty('--a',S2.water[0]);sw.style.setProperty('--b',S2.sand[0]);sw.style.setProperty('--c',S2.ground);sw.style.setProperty('--d',S2.building);b.appendChild(sw);b.appendChild(document.createTextNode(S2.name));
+ b.addEventListener('click',()=>{try{localStorage.setItem('zf.style',id)}catch(e){}Object.assign(STYLE,S2);for(const o of row.children)o.classList.toggle('on',o===b);if(g){bakeTerrain();litKey=-1}});row.appendChild(b)}}
+resize();
+// ?map= opens that map's page directly, as a skirmish (or a campaign level with &level=); otherwise the main menu, with the road set to the furthest open stop
+if(qs.get('map')&&ZF.MAPS[qs.get('map')]){const k=C.stops.findIndex(o=>o.map===mapId),lv=+qs.get('level');if(k>=0&&lv>=1&&lv<=C.levels.length){level=lv;stopK=k}renderCamp();newGame(+qs.get('seed')||0);show('pDetail')}
+else{let k=0;STOPS.forEach((o,i)=>{if(stopOpen(i))k=i});pickStop(k,true);show('pHome')}
+toolHint();requestAnimationFrame(frame);
+// test and debugging handle: tests drive the same rules the page uses
+window.zfArt=()=>ART;window.zf={get progress(){return progress},pickStop,renderCamp,show,globeStops,get panel(){return panel},get level(){return level},get mode(){return mode},get stop(){return stopK},get g(){return g},ZF,view,tileAt,newGame,get running(){return running},perf:()=>({drawMs,simMs}),get tool(){return tool},get buildType(){return buildType},setTool};
+</script>
+</body>
+</html>

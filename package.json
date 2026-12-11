@@ -1,0 +1,26 @@
+{
+  "name": "moneyfront",
+  "version": "0.3.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "MF_DEV=1 node server.js",
+    "loadtest": "node tools/loadtest.js",
+    "verify": "node tools/verify.js",
+    "build:steam": "node tools/build-steam.js",
+    "check:cosmetics": "node tools/check-cosmetics.js",
+    "test:api": "node tests/api.test.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "jose": "^5.10.0",
+    "pg": "^8.23.1",
+    "socket.io": "^4.7.4"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.7.4"
+  }
+}
